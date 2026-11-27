@@ -1,0 +1,124 @@
+@startuml star_schema_adventureworks
+' Star Schema do DW AdventureWorks (schema dw no PostgreSQL)
+' Grão da fato: uma linha de item de pedido de venda (Sales.SalesOrderDetail)
+' Renderizar: java -jar plantuml.jar star_schema.puml   (ou https://www.plantuml.com/plantuml)
+
+hide circle
+hide methods
+skinparam linetype ortho
+skinparam shadowing false
+skinparam defaultFontName Arial
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #555555
+  ArrowColor #555555
+}
+
+entity "dw.fact_sales" as fact #DAE8FC {
+  * sales_key : BIGSERIAL <<PK>>
+  --
+  * date_key : INT <<FK>>
+  * product_key : INT <<FK>>
+  * customer_key : INT <<FK>>
+  * territory_key : INT <<FK>>
+  * sales_person_key : INT <<FK>>
+  * promotion_key : INT <<FK>>
+  --
+  * sales_order_id : INT <<DD>>
+  * sales_order_detail_id : INT <<DD>>
+  --
+  * order_qty : SMALLINT
+  * unit_price : NUMERIC(19,4)
+  * unit_price_discount : NUMERIC(10,4)
+  * line_total : NUMERIC(19,4)
+  * standard_cost : NUMERIC(19,4)
+  * online_order_flag : BOOLEAN
+  --
+  * source_modified_date : TIMESTAMP
+  * dw_load_date : TIMESTAMP
+}
+
+entity "dw.dim_date" as dim_date #FFF2CC {
+  * date_key : INT <<PK>> (YYYYMMDD)
+  --
+  full_date : DATE
+  day : SMALLINT
+  day_name : VARCHAR(15)
+  day_of_week : SMALLINT (ISO)
+  month : SMALLINT
+  month_name : VARCHAR(15)
+  quarter : SMALLINT
+  year : SMALLINT
+  is_weekend : BOOLEAN
+}
+
+entity "dw.dim_product" as dim_product #D5E8D4 {
+  * product_key : SERIAL <<PK>>
+  --
+  product_id : INT <<NK>>
+  product_name : VARCHAR(100)
+  product_number : VARCHAR(25)
+  color : VARCHAR(15)
+  size : VARCHAR(10)
+  category_name : VARCHAR(50)
+  subcategory_name : VARCHAR(50)
+  list_price : NUMERIC(19,4)
+  source_modified_date : TIMESTAMP
+  dw_load_date : TIMESTAMP
+}
+
+entity "dw.dim_customer" as dim_customer #D5E8D4 {
+  * customer_key : SERIAL <<PK>>
+  --
+  customer_id : INT <<NK>>
+  person_name : VARCHAR(150)
+  store_name : VARCHAR(150)
+  account_number : VARCHAR(15)
+  city : VARCHAR(30)
+  state_province : VARCHAR(50)
+  country_region : VARCHAR(50)
+  source_modified_date : TIMESTAMP
+  dw_load_date : TIMESTAMP
+}
+
+entity "dw.dim_sales_territory" as dim_territory #D5E8D4 {
+  * territory_key : SERIAL <<PK>>
+  --
+  territory_id : INT <<NK>>
+  territory_name : VARCHAR(50)
+  country_region_code : VARCHAR(3)
+  territory_group : VARCHAR(50)
+}
+
+entity "dw.dim_sales_person" as dim_person #D5E8D4 {
+  * sales_person_key : SERIAL <<PK>>
+  --
+  sales_person_id : INT <<NK>>
+  full_name : VARCHAR(150)
+  sales_quota : NUMERIC(19,4)
+  is_unknown_member : BOOLEAN
+}
+
+entity "dw.dim_promotion" as dim_promotion #D5E8D4 {
+  * promotion_key : SERIAL <<PK>>
+  --
+  special_offer_id : INT <<NK>>
+  description : VARCHAR(255)
+  discount_pct : NUMERIC(10,4)
+  promotion_type : VARCHAR(50)
+  promotion_category : VARCHAR(50)
+}
+
+dim_date      ||--o{ fact : date_key
+dim_product   ||--o{ fact : product_key
+dim_customer  ||--o{ fact : customer_key
+fact }o--|| dim_territory : territory_key
+fact }o--|| dim_person    : sales_person_key
+fact }o--|| dim_promotion : promotion_key
+
+legend bottom right
+  PK = chave primária (surrogate) | FK = chave estrangeira
+  NK = chave natural do OLTP | DD = dimensão degenerada
+  Todas as dimensões: SCD Tipo 1
+endlegend
+@enduml

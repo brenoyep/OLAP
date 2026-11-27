@@ -1,0 +1,102 @@
+# Ambiente completo do trabalho:
+#   aw-source   -> PostgreSQL com o OLTP AdventureWorks (origem)
+#   dw-postgres -> PostgreSQL com o Data Warehouse (adworks_dw) e os metadados do Airflow
+#   airflow-*   -> Apache Airflow (webserver em http://localhost:8080)
+#
+# Subir:   docker compose up -d --build
+# Derrubar: docker compose down        (acrescente -v para apagar os dados)
+
+x-airflow-common: &airflow-common
+  image: apache/airflow:2.10.5
+  user: "${AIRFLOW_UID:-50000}:0"
+  environment: &airflow-env
+    AIRFLOW__CORE__EXECUTOR: LocalExecutor
+    AIRFLOW__DATABASE__SQL_ALCHEMY_CONN: postgresql+psycopg2://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@dw-postgres:5432/airflow
+    AIRFLOW__CORE__LOAD_EXAMPLES: "false"
+    AIRFLOW__CORE__DEFAULT_TIMEZONE: America/Sao_Paulo
+    AIRFLOW__WEBSERVER__DEFAULT_UI_TIMEZONE: America/Sao_Paulo
+    AIRFLOW__CORE__DAGS_ARE_PAUSED_AT_CREATION: "true"
+    AIRFLOW__WEBSERVER__SECRET_KEY: adventureworks-dw-local
+    # Conexões usadas pela DAG (formato URI do Airflow)
+    AIRFLOW_CONN_AW_SOURCE: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@aw-source:5432/adventureworks
+    AIRFLOW_CONN_AW_DW: postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@dw-postgres:5432/adworks_dw
+    DW_SQL_DIR: /opt/airflow/sql
+  volumes:
+    - ./dags:/opt/airflow/dags
+    - ./sql:/opt/airflow/sql
+    - ./logs:/opt/airflow/logs
+  depends_on: &airflow-depends
+    dw-postgres:
+      condition: service_healthy
+    aw-source:
+      condition: service_healthy
+
+services:
+  aw-source:
+    build: ./source_db
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: adventureworks
+    ports:
+      - "${SOURCE_PORT:-5433}:5432"
+    volumes:
+      - aw-source-data:/var/lib/postgresql/data
+    healthcheck:
+      # só fica "healthy" depois que os dados do AdventureWorks foram carregados
+      test: ["CMD-SHELL", "psql -U ${POSTGRES_USER:-postgres} -d adventureworks -Atc 'SELECT 1 FROM sales.salesorderdetail LIMIT 1' | grep -q 1"]
+      interval: 10s
+      retries: 30
+      start_period: 120s
+
+  dw-postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: adworks_dw
+    ports:
+      - "${DW_PORT:-5439}:5432"
+    volumes:
+      - dw-data:/var/lib/postgresql/data
+      - ./dw_db/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d adworks_dw"]
+      interval: 5s
+      retries: 20
+
+  airflow-init:
+    <<: *airflow-common
+    entrypoint: /bin/bash
+    command:
+      - -c
+      - |
+        airflow db migrate &&
+        airflow users create --role Admin \
+          --username ${AIRFLOW_ADMIN_USER:-admin} --password ${AIRFLOW_ADMIN_PASSWORD:-admin} \
+          --firstname Admin --lastname DW --email admin@example.com || true
+    restart: "no"
+
+  airflow-webserver:
+    <<: *airflow-common
+    command: webserver
+    ports:
+      - "${AIRFLOW_PORT:-8080}:8080"
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: always
+
+  airflow-scheduler:
+    <<: *airflow-common
+    command: scheduler
+    depends_on:
+      <<: *airflow-depends
+      airflow-init:
+        condition: service_completed_successfully
+    restart: always
+
+volumes:
+  aw-source-data:
+  dw-data:
