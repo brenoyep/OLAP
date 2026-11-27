@@ -186,8 +186,10 @@ As tabelas `staging.stg_*` espelham apenas as colunas usadas do OLTP, com a mesm
 6. **Dimensões degeneradas.** O número do pedido não tem atributos próprios além dos que já estão nas dimensões, então fica na fato e serve para contar pedidos e calcular o ticket médio.
 7. **Carga incremental.** Cada tabela de origem tem um watermark por `modifieddate`. A fato usa o maior `modifieddate` entre cabeçalho e item, para captar alterações feitas só no cabeçalho do pedido.
 
-## Suposições (a confirmar)
+## Regras confirmadas na análise da origem
 
-- Todo pedido tem `territoryid` preenchido (é o caso no AdventureWorks). Se surgir pedido sem território, ele não entra na fato; a solução seria um membro `-1` também em `dim_sales_territory`.
-- O endereço do cliente é o primeiro endereço cadastrado (menor `addressid`), sem distinguir o tipo (cobrança/entrega).
-- Exclusões no OLTP não são propagadas: o watermark por `modifieddate` só capta inserções e alterações.
+Verificadas nos dados (detalhes em [analise_oltp.md](analise_oltp.md)):
+
+- **Território:** 0 dos 31.465 pedidos têm `territoryid` nulo, então a junção interna com `dim_sales_territory` não perde fatos. A task `data_quality_checks` falha a DAG se algum item do staging não chegar à fato, o que cobriria um pedido futuro sem território (a solução seria um membro `-1` também em `dim_sales_territory`).
+- **Endereço do cliente:** só 35 entidades têm mais de um endereço. Usa-se o de menor `addressid` (o primeiro cadastrado), sem distinguir o tipo (cobrança/entrega), regra determinística e estável entre execuções.
+- **Exclusões:** não são propagadas. O watermark por `modifieddate` só capta inserções e alterações, e vendas já registradas permanecem no histórico do DW. Fica registrado como limitação.

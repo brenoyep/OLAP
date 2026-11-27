@@ -66,8 +66,12 @@ sql/
   02_kpis.sql                        10 KPIs como views no schema kpi
   03_comentarios_dw.sql              dicionário de dados no catálogo (COMMENT ON)
   04_simular_alteracoes_origem.sql   altera o OLTP para demonstrar a carga incremental
-diagrama/                            diagrama do Star Schema (draw.io e PlantUML)
+diagrama/                            diagrama do Star Schema (PlantUML/PNG e draw.io)
+docs/analise_oltp.md                 análise do modelo OLTP de origem
 docs/dicionario_dados_dw.md          dicionário de dados completo
+docs/indicadores.md                  definição dos 10 KPIs, resultados e padrões observados
+docs/prints/                         prints da DAG no Airflow
+docs/resultados/                     resultados dos KPIs e evidências da carga incremental
 source_db/                           imagem do banco de origem (AdventureWorks para PostgreSQL)
 dw_db/                               inicialização do servidor do DW
 docker-compose.yml                   ambiente completo
@@ -113,6 +117,8 @@ de evidência da carga incremental.
 * **Retentativas seguras:** cada task é idempotente; se falhar, o Airflow tenta de novo (2 retries) sem duplicar dados.
 
 ## KPIs
+
+Definições, resultados e padrões encontrados em [docs/indicadores.md](docs/indicadores.md).
 
 | Nº | Indicador | View |
 |---|---|---|
