@@ -12,7 +12,8 @@ Fluxo:
       -> load_dimensions.*  (cada dimensão espera só as extrações de que depende;
                              dim_date é gerada e não depende do OLTP)
       -> load_fact_sales                 (insere itens novos / atualiza alterados)
-      -> data_quality_checks             (falha a DAG se o DW ficar inconsistente)
+      -> data_quality_checks             (12 verificações gravadas em staging.dq_check_results;
+                                          falha a DAG se o DW ficar inconsistente)
       -> publish_kpi_views               (recria as views dos 10 KPIs)
       -> end
 
@@ -100,7 +101,8 @@ def adventureworks_dw_incremental():
 
     @task
     def load_dim(name: str, **context):
-        """Upsert (SCD Tipo 1) de uma dimensão a partir do staging."""
+        """Carga de uma dimensão a partir do staging
+        (SCD Tipo 2 em dim_product, SCD Tipo 1 nas demais)."""
         dw = _conn(DW_CONN_ID)
         try:
             result = load_dimension(dw, name, context["run_id"])
@@ -132,11 +134,13 @@ def adventureworks_dw_incremental():
         return result
 
     @task
-    def data_quality_checks():
-        """Confere integridade entre staging e fato; falha se algo divergir."""
+    def data_quality_checks(**context):
+        """Roda 12 verificações de qualidade (completude, reconciliação,
+        unicidade, validade, regras de negócio, SCD 2 e watermark), grava o
+        resultado em staging.dq_check_results e falha se alguma não passar."""
         dw = _conn(DW_CONN_ID)
         try:
-            result = run_quality_checks(dw)
+            result = run_quality_checks(dw, context["run_id"])
         finally:
             dw.close()
         print(result)

@@ -1,0 +1,37 @@
+dag_run_id,check_name,description,found_value,passed
+carga_inicial (execução agendada),completude_itens,Itens de pedido do staging que não chegaram à fato,0,t
+carga_inicial (execução agendada),completude_pedidos,Diferença entre o nº de pedidos com itens no staging e na fato,0,t
+carga_inicial (execução agendada),reconciliacao_receita,Diferença de valor entre a receita da fato e a do staging,0,t
+carga_inicial (execução agendada),reconciliacao_quantidade,Diferença entre a quantidade vendida na fato e no staging,0,t
+carga_inicial (execução agendada),unicidade_fato,"Itens duplicados na fato pela chave natural (pedido, item)",0,t
+carga_inicial (execução agendada),validade_metricas,"Itens com quantidade <= 0, valor negativo ou desconto fora de 0 a 100%",0,t
+carga_inicial (execução agendada),consistencia_line_total,Itens em que line_total difere de qtd x preço x (1 - desconto),0,t
+carga_inicial (execução agendada),regra_canal_vendedor,Vendas online ligadas a um vendedor (online deve usar o membro -1),0,t
+carga_inicial (execução agendada),scd2_uma_versao_vigente,Produtos do staging sem exatamente uma versão vigente na dim_product,0,t
+carga_inicial (execução agendada),scd2_vigencias_continuas,Versões de produto com vigência sobreposta ou com buraco entre versões,0,t
+carga_inicial (execução agendada),scd2_venda_na_vigencia,Vendas ligadas a uma versão de produto que não vigorava na data do pedido,0,t
+carga_inicial (execução agendada),watermark_atualizado,Tabelas cujo watermark é menor que o maior ModifiedDate do staging,0,t
+reexecucao_sem_alteracoes,completude_itens,Itens de pedido do staging que não chegaram à fato,0,t
+reexecucao_sem_alteracoes,completude_pedidos,Diferença entre o nº de pedidos com itens no staging e na fato,0,t
+reexecucao_sem_alteracoes,reconciliacao_receita,Diferença de valor entre a receita da fato e a do staging,0,t
+reexecucao_sem_alteracoes,reconciliacao_quantidade,Diferença entre a quantidade vendida na fato e no staging,0,t
+reexecucao_sem_alteracoes,unicidade_fato,"Itens duplicados na fato pela chave natural (pedido, item)",0,t
+reexecucao_sem_alteracoes,validade_metricas,"Itens com quantidade <= 0, valor negativo ou desconto fora de 0 a 100%",0,t
+reexecucao_sem_alteracoes,consistencia_line_total,Itens em que line_total difere de qtd x preço x (1 - desconto),0,t
+reexecucao_sem_alteracoes,regra_canal_vendedor,Vendas online ligadas a um vendedor (online deve usar o membro -1),0,t
+reexecucao_sem_alteracoes,scd2_uma_versao_vigente,Produtos do staging sem exatamente uma versão vigente na dim_product,0,t
+reexecucao_sem_alteracoes,scd2_vigencias_continuas,Versões de produto com vigência sobreposta ou com buraco entre versões,0,t
+reexecucao_sem_alteracoes,scd2_venda_na_vigencia,Vendas ligadas a uma versão de produto que não vigorava na data do pedido,0,t
+reexecucao_sem_alteracoes,watermark_atualizado,Tabelas cujo watermark é menor que o maior ModifiedDate do staging,0,t
+execucao_apos_alteracoes,completude_itens,Itens de pedido do staging que não chegaram à fato,0,t
+execucao_apos_alteracoes,completude_pedidos,Diferença entre o nº de pedidos com itens no staging e na fato,0,t
+execucao_apos_alteracoes,reconciliacao_receita,Diferença de valor entre a receita da fato e a do staging,0,t
+execucao_apos_alteracoes,reconciliacao_quantidade,Diferença entre a quantidade vendida na fato e no staging,0,t
+execucao_apos_alteracoes,unicidade_fato,"Itens duplicados na fato pela chave natural (pedido, item)",0,t
+execucao_apos_alteracoes,validade_metricas,"Itens com quantidade <= 0, valor negativo ou desconto fora de 0 a 100%",0,t
+execucao_apos_alteracoes,consistencia_line_total,Itens em que line_total difere de qtd x preço x (1 - desconto),0,t
+execucao_apos_alteracoes,regra_canal_vendedor,Vendas online ligadas a um vendedor (online deve usar o membro -1),0,t
+execucao_apos_alteracoes,scd2_uma_versao_vigente,Produtos do staging sem exatamente uma versão vigente na dim_product,0,t
+execucao_apos_alteracoes,scd2_vigencias_continuas,Versões de produto com vigência sobreposta ou com buraco entre versões,0,t
+execucao_apos_alteracoes,scd2_venda_na_vigencia,Vendas ligadas a uma versão de produto que não vigorava na data do pedido,0,t
+execucao_apos_alteracoes,watermark_atualizado,Tabelas cujo watermark é menor que o maior ModifiedDate do staging,0,t

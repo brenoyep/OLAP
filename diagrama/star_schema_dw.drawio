@@ -79,8 +79,8 @@
         </mxCell>
 
         <!-- DIM PRODUCT -->
-        <mxCell id="dimproduct" value="DIM_PRODUCT" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=1;resizeParent=1;resizeParentMax=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;" vertex="1" parent="1">
-          <mxGeometry x="80" y="340" width="300" height="290" as="geometry" />
+        <mxCell id="dimproduct" value="DIM_PRODUCT (SCD Tipo 2)" style="swimlane;fontStyle=1;align=center;verticalAlign=top;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=1;resizeParent=1;resizeParentMax=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;fontSize=14;" vertex="1" parent="1">
+          <mxGeometry x="80" y="240" width="300" height="386" as="geometry" />
         </mxCell>
         <mxCell id="dimproduct_1" value="PK product_key (SERIAL)" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="30" width="300" height="26" as="geometry" />
@@ -94,20 +94,32 @@
         <mxCell id="dimproduct_4" value="color / size" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="104" width="300" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="dimproduct_5" value="category_name" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+        <mxCell id="dimproduct_5" value="category_name [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="128" width="300" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="dimproduct_6" value="subcategory_name" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+        <mxCell id="dimproduct_6" value="subcategory_name [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="152" width="300" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="dimproduct_7" value="list_price" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+        <mxCell id="dimproduct_7" value="list_price [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="176" width="300" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="dimproduct_8" value="source_modified_date" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+        <mxCell id="dimproduct_scd1" value="valid_from (TIMESTAMP) [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="200" width="300" height="24" as="geometry" />
         </mxCell>
-        <mxCell id="dimproduct_9" value="dw_load_date" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+        <mxCell id="dimproduct_scd2" value="valid_to (TIMESTAMP) [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
           <mxGeometry y="224" width="300" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="dimproduct_scd3" value="is_current (BOOLEAN) [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+          <mxGeometry y="248" width="300" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="dimproduct_scd4" value="version (SMALLINT) [SCD2]" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+          <mxGeometry y="272" width="300" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="dimproduct_8" value="source_modified_date" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+          <mxGeometry y="296" width="300" height="24" as="geometry" />
+        </mxCell>
+        <mxCell id="dimproduct_9" value="dw_load_date" style="text;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;spacingLeft=8;fontSize=12;" vertex="1" parent="dimproduct">
+          <mxGeometry y="320" width="300" height="24" as="geometry" />
         </mxCell>
 
         <!-- DIM CUSTOMER -->

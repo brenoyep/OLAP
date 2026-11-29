@@ -1,67 +1,70 @@
 dag_run_id,step,object_name,rows_affected,watermark_from,watermark_to
 carga_inicial (execução agendada),extract,sales.salesterritory,10,1900-01-01 00:00:00,2019-04-30 00:00:00
 carga_inicial (execução agendada),extract,person.stateprovince,181,1900-01-01 00:00:00,2025-02-07 10:17:21.587
-carga_inicial (execução agendada),extract,sales.specialoffer,16,1900-01-01 00:00:00,2025-02-28 00:00:00
-carga_inicial (execução agendada),extract,production.product,504,1900-01-01 00:00:00,2025-02-07 10:03:55.51
-carga_inicial (execução agendada),extract,production.productsubcategory,37,1900-01-01 00:00:00,2019-04-30 00:00:00
-carga_inicial (execução agendada),extract,sales.salesperson,17,1900-01-01 00:00:00,2024-05-22 00:00:00
 carga_inicial (execução agendada),extract,person.countryregion,238,1900-01-01 00:00:00,2019-04-30 00:00:00
-carga_inicial (execução agendada),extract,sales.store,701,1900-01-01 00:00:00,2025-09-11 11:15:07.497
 carga_inicial (execução agendada),extract,production.productcategory,4,1900-01-01 00:00:00,2019-04-30 00:00:00
+carga_inicial (execução agendada),extract,sales.store,701,1900-01-01 00:00:00,2025-09-11 11:15:07.497
+carga_inicial (execução agendada),extract,production.product,504,1900-01-01 00:00:00,2025-02-07 10:03:55.51
+carga_inicial (execução agendada),extract,sales.salesperson,17,1900-01-01 00:00:00,2024-05-22 00:00:00
+carga_inicial (execução agendada),extract,sales.specialoffer,16,1900-01-01 00:00:00,2025-02-28 00:00:00
+carga_inicial (execução agendada),extract,production.productsubcategory,37,1900-01-01 00:00:00,2019-04-30 00:00:00
 carga_inicial (execução agendada),extract,sales.customer,19820,1900-01-01 00:00:00,2025-09-11 11:15:07.263
+carga_inicial (execução agendada),extract,person.address,19614,1900-01-01 00:00:00,2025-06-29 00:00:00
 carga_inicial (execução agendada),extract,person.businessentityaddress,19614,1900-01-01 00:00:00,2025-09-11 11:15:06.967
 carga_inicial (execução agendada),extract,person.person,19972,1900-01-01 00:00:00,2025-06-29 00:00:00
-carga_inicial (execução agendada),extract,person.address,19614,1900-01-01 00:00:00,2025-06-29 00:00:00
-carga_inicial (execução agendada),load_dimension,dw.dim_promotion,16,,
+carga_inicial (execução agendada),extract,sales.salesorderheader,31465,1900-01-01 00:00:00,2025-07-06 00:00:00
 carga_inicial (execução agendada),load_dimension,dw.dim_sales_territory,10,,
 carga_inicial (execução agendada),load_dimension,dw.dim_product,504,,
-carga_inicial (execução agendada),extract,sales.salesorderheader,31465,1900-01-01 00:00:00,2025-07-06 00:00:00
+carga_inicial (execução agendada),load_dimension,dw.dim_product (SCD2: versões encerradas),0,,
+carga_inicial (execução agendada),load_dimension,dw.dim_promotion,16,,
 carga_inicial (execução agendada),load_dimension,dw.dim_customer,19820,,
 carga_inicial (execução agendada),load_dimension,dw.dim_sales_person,17,,
 carga_inicial (execução agendada),load_dimension,dw.dim_date,2191,,
 carga_inicial (execução agendada),extract,sales.salesorderdetail,121317,1900-01-01 00:00:00,2025-06-29 00:00:00
 carga_inicial (execução agendada),load_fact,dw.fact_sales,121317,,
-reexecucao_sem_alteracoes,extract,person.countryregion,0,2019-04-30 00:00:00,2019-04-30 00:00:00
-reexecucao_sem_alteracoes,extract,sales.salesterritory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
-reexecucao_sem_alteracoes,extract,person.person,0,2025-06-29 00:00:00,2025-06-29 00:00:00
-reexecucao_sem_alteracoes,extract,person.address,0,2025-06-29 00:00:00,2025-06-29 00:00:00
-reexecucao_sem_alteracoes,extract,sales.salesorderheader,0,2025-07-06 00:00:00,2025-07-06 00:00:00
-reexecucao_sem_alteracoes,extract,sales.salesperson,0,2024-05-22 00:00:00,2024-05-22 00:00:00
-reexecucao_sem_alteracoes,extract,sales.customer,0,2025-09-11 11:15:07.263,2025-09-11 11:15:07.263
-reexecucao_sem_alteracoes,extract,person.stateprovince,0,2025-02-07 10:17:21.587,2025-02-07 10:17:21.587
-reexecucao_sem_alteracoes,extract,sales.salesorderdetail,0,2025-06-29 00:00:00,2025-06-29 00:00:00
-reexecucao_sem_alteracoes,extract,production.product,0,2025-02-07 10:03:55.51,2025-02-07 10:03:55.51
-reexecucao_sem_alteracoes,extract,sales.store,0,2025-09-11 11:15:07.497,2025-09-11 11:15:07.497
-reexecucao_sem_alteracoes,extract,person.businessentityaddress,0,2025-09-11 11:15:06.967,2025-09-11 11:15:06.967
-reexecucao_sem_alteracoes,extract,production.productsubcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
-reexecucao_sem_alteracoes,extract,production.productcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
 reexecucao_sem_alteracoes,extract,sales.specialoffer,0,2025-02-28 00:00:00,2025-02-28 00:00:00
-reexecucao_sem_alteracoes,load_dimension,dw.dim_sales_person,0,,
-reexecucao_sem_alteracoes,load_dimension,dw.dim_sales_territory,0,,
+reexecucao_sem_alteracoes,extract,person.countryregion,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+reexecucao_sem_alteracoes,extract,sales.salesperson,0,2024-05-22 00:00:00,2024-05-22 00:00:00
+reexecucao_sem_alteracoes,extract,person.businessentityaddress,0,2025-09-11 11:15:06.967,2025-09-11 11:15:06.967
+reexecucao_sem_alteracoes,extract,production.productcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+reexecucao_sem_alteracoes,extract,sales.customer,0,2025-09-11 11:15:07.263,2025-09-11 11:15:07.263
+reexecucao_sem_alteracoes,extract,person.address,0,2025-06-29 00:00:00,2025-06-29 00:00:00
+reexecucao_sem_alteracoes,extract,production.product,0,2025-02-07 10:03:55.51,2025-02-07 10:03:55.51
+reexecucao_sem_alteracoes,extract,sales.salesterritory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+reexecucao_sem_alteracoes,extract,sales.store,0,2025-09-11 11:15:07.497,2025-09-11 11:15:07.497
+reexecucao_sem_alteracoes,extract,sales.salesorderdetail,0,2025-06-29 00:00:00,2025-06-29 00:00:00
+reexecucao_sem_alteracoes,extract,sales.salesorderheader,0,2025-07-06 00:00:00,2025-07-06 00:00:00
+reexecucao_sem_alteracoes,extract,person.stateprovince,0,2025-02-07 10:17:21.587,2025-02-07 10:17:21.587
+reexecucao_sem_alteracoes,extract,person.person,0,2025-06-29 00:00:00,2025-06-29 00:00:00
+reexecucao_sem_alteracoes,extract,production.productsubcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
 reexecucao_sem_alteracoes,load_dimension,dw.dim_date,0,,
-reexecucao_sem_alteracoes,load_dimension,dw.dim_product,0,,
 reexecucao_sem_alteracoes,load_dimension,dw.dim_promotion,0,,
+reexecucao_sem_alteracoes,load_dimension,dw.dim_sales_territory,0,,
+reexecucao_sem_alteracoes,load_dimension,dw.dim_sales_person,0,,
+reexecucao_sem_alteracoes,load_dimension,dw.dim_product,0,,
+reexecucao_sem_alteracoes,load_dimension,dw.dim_product (SCD2: versões encerradas),0,,
 reexecucao_sem_alteracoes,load_dimension,dw.dim_customer,0,,
 reexecucao_sem_alteracoes,load_fact,dw.fact_sales,0,,
+execucao_apos_alteracoes,extract,sales.salesorderheader,2,2025-07-06 00:00:00,2026-11-29 13:49:46.766092
+execucao_apos_alteracoes,extract,person.countryregion,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+execucao_apos_alteracoes,extract,production.productsubcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+execucao_apos_alteracoes,extract,sales.specialoffer,0,2025-02-28 00:00:00,2025-02-28 00:00:00
+execucao_apos_alteracoes,extract,sales.store,0,2025-09-11 11:15:07.497,2025-09-11 11:15:07.497
 execucao_apos_alteracoes,extract,sales.salesperson,0,2024-05-22 00:00:00,2024-05-22 00:00:00
 execucao_apos_alteracoes,extract,sales.customer,0,2025-09-11 11:15:07.263,2025-09-11 11:15:07.263
-execucao_apos_alteracoes,extract,production.product,1,2025-02-07 10:03:55.51,2026-11-27 12:32:24.508494
-execucao_apos_alteracoes,extract,person.person,0,2025-06-29 00:00:00,2025-06-29 00:00:00
-execucao_apos_alteracoes,extract,production.productcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
-execucao_apos_alteracoes,extract,sales.specialoffer,0,2025-02-28 00:00:00,2025-02-28 00:00:00
-execucao_apos_alteracoes,extract,sales.salesorderdetail,2,2025-06-29 00:00:00,2026-11-27 12:32:24.508494
-execucao_apos_alteracoes,extract,person.stateprovince,0,2025-02-07 10:17:21.587,2025-02-07 10:17:21.587
-execucao_apos_alteracoes,extract,person.countryregion,0,2019-04-30 00:00:00,2019-04-30 00:00:00
-execucao_apos_alteracoes,extract,sales.salesorderheader,2,2025-07-06 00:00:00,2026-11-27 12:32:24.508494
+execucao_apos_alteracoes,extract,production.product,1,2025-02-07 10:03:55.51,2026-11-29 13:49:46.766092
 execucao_apos_alteracoes,extract,person.businessentityaddress,0,2025-09-11 11:15:06.967,2025-09-11 11:15:06.967
-execucao_apos_alteracoes,extract,person.address,0,2025-06-29 00:00:00,2025-06-29 00:00:00
-execucao_apos_alteracoes,extract,sales.store,0,2025-09-11 11:15:07.497,2025-09-11 11:15:07.497
-execucao_apos_alteracoes,extract,production.productsubcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+execucao_apos_alteracoes,extract,production.productcategory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
+execucao_apos_alteracoes,extract,person.stateprovince,0,2025-02-07 10:17:21.587,2025-02-07 10:17:21.587
+execucao_apos_alteracoes,extract,person.person,0,2025-06-29 00:00:00,2025-06-29 00:00:00
 execucao_apos_alteracoes,extract,sales.salesterritory,0,2019-04-30 00:00:00,2019-04-30 00:00:00
-execucao_apos_alteracoes,load_dimension,dw.dim_product,1,,
+execucao_apos_alteracoes,extract,sales.salesorderdetail,2,2025-06-29 00:00:00,2026-11-29 13:49:46.766092
+execucao_apos_alteracoes,extract,person.address,0,2025-06-29 00:00:00,2025-06-29 00:00:00
 execucao_apos_alteracoes,load_dimension,dw.dim_sales_person,0,,
-execucao_apos_alteracoes,load_dimension,dw.dim_date,0,,
-execucao_apos_alteracoes,load_dimension,dw.dim_promotion,0,,
 execucao_apos_alteracoes,load_dimension,dw.dim_sales_territory,0,,
+execucao_apos_alteracoes,load_dimension,dw.dim_date,0,,
+execucao_apos_alteracoes,load_dimension,dw.dim_product,1,,
+execucao_apos_alteracoes,load_dimension,dw.dim_product (SCD2: versões encerradas),1,,
 execucao_apos_alteracoes,load_dimension,dw.dim_customer,0,,
+execucao_apos_alteracoes,load_dimension,dw.dim_promotion,0,,
 execucao_apos_alteracoes,load_fact,dw.fact_sales,13,,
