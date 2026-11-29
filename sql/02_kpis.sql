@@ -2,7 +2,7 @@
 -- Indicadores (KPIs) do Data Warehouse AdventureWorks
 -- ---------------------------------------------------------------------
 -- Cada KPI é uma view no schema `kpi`, recriada pela task
--- `publish_kpi_views` ao fim de cada execução da DAG.
+-- `publish_kpi_views` da DAG adventureworks_03_qualidade_kpis, ao fim de cada ciclo.
 -- Para consultar:  SELECT * FROM kpi.vw_kpi01_receita_mensal;
 -- =====================================================================
 

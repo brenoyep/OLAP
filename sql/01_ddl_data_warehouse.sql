@@ -2,7 +2,7 @@
 -- DDL do Data Warehouse AdventureWorks (Star Schema) - PostgreSQL
 -- ---------------------------------------------------------------------
 -- Script idempotente: pode ser executado várias vezes sem apagar dados.
--- É executado automaticamente pela task `ensure_dw_schema` da DAG.
+-- É executado automaticamente pela task `ensure_dw_schema` da DAG adventureworks_01_extracao.
 -- Para recriar tudo do zero, rode antes o 00_reset_dw.sql.
 -- =====================================================================
 
@@ -147,7 +147,7 @@ CREATE TABLE IF NOT EXISTS staging.etl_control (
     rows_processed           INT DEFAULT 0
 );
 
--- Auditoria: quantas linhas cada task processou em cada execução da DAG.
+-- Auditoria: quantas linhas cada task processou em cada ciclo (as 3 DAGs usam o mesmo run_id).
 CREATE TABLE IF NOT EXISTS staging.etl_audit (
     audit_id       BIGSERIAL PRIMARY KEY,
     dag_run_id     VARCHAR(250) NOT NULL,
@@ -159,7 +159,7 @@ CREATE TABLE IF NOT EXISTS staging.etl_audit (
     logged_at      TIMESTAMP NOT NULL DEFAULT now()
 );
 
--- Resultado de cada verificação de qualidade, por execução da DAG.
+-- Resultado de cada verificação de qualidade, por ciclo (DAG 03).
 CREATE TABLE IF NOT EXISTS staging.dq_check_results (
     check_id     BIGSERIAL PRIMARY KEY,
     dag_run_id   VARCHAR(250) NOT NULL,

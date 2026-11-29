@@ -12,7 +12,8 @@ em cada mês?". Este projeto:
 1. copia esses dados para um **Data Warehouse (DW)** no PostgreSQL, organizado
    no formato **Star Schema** (uma tabela de vendas no centro e tabelas de
    descrição em volta), que é o formato ideal para análise;
-2. faz essa cópia com uma **pipeline ETL** no **Apache Airflow**, de forma
+2. faz essa cópia com uma **pipeline ETL** no **Apache Airflow**, dividida em
+   **3 DAGs encadeadas** (extração → carga do DW → qualidade e KPIs), de forma
    **incremental**: a cada execução, só o que é novo ou foi alterado é copiado;
 3. guarda o **histórico de preço e categoria dos produtos** (SCD Tipo 2);
 4. confere a qualidade dos dados com **12 verificações automáticas** a cada execução;
@@ -33,16 +34,17 @@ Tudo roda no seu computador com Docker, com um único comando.
 | Watermark | "Marca d'água": a data/hora da última alteração já copiada de cada tabela. Na próxima execução, só entra o que tem `ModifiedDate` maior que ela. |
 | SCD Tipo 1 | Quando um dado muda, o DW sobrescreve o valor antigo (não guarda histórico). |
 | SCD Tipo 2 | Quando um dado muda, o DW cria uma **nova versão** da linha e guarda a antiga, cada uma com sua data de validade. |
-| DAG | O "fluxograma" de tarefas do Airflow: quais tarefas rodam e em que ordem. |
+| DAG | O "fluxograma" de tarefas do Airflow: quais tarefas rodam e em que ordem. Aqui são 3 DAGs, uma para cada etapa. |
+| Ciclo | Uma passada completa pela pipeline: DAG 01 → DAG 02 → DAG 03. As 3 execuções de um ciclo têm o mesmo `run_id`. |
 | KPI | Indicador de desempenho (ex.: receita por mês, ticket médio). |
 
 ## Arquitetura
 
 ```
- PostgreSQL "aw-source"            Apache Airflow                 PostgreSQL "dw-postgres"
- banco adventureworks (OLTP)  -->  DAG adventureworks_dw_  -->   banco adworks_dw
- schemas sales, production,        incremental                   schemas staging, dw, kpi
- person                            (LocalExecutor)
+ PostgreSQL "aw-source"                 Apache Airflow (LocalExecutor)               PostgreSQL "dw-postgres"
+ banco adventureworks (OLTP)                                                         banco adworks_dw
+ schemas sales, production,   -->  01_extracao  -->  02_carga_dw  -->  03_qualidade  schemas staging, dw, kpi
+ person                            OLTP->staging     staging->dw       _kpis
 ```
 
 | Serviço | O que é | Endereço no seu computador |
@@ -71,20 +73,26 @@ banco de origem. Leva alguns minutos. Para saber se terminou, rode
 
 > No Linux, antes do primeiro `up`, crie um arquivo `.env` com `AIRFLOW_UID=$(id -u)` (veja `.env.example`).
 
-### 2. Primeira execução: carga completa
+### 2. Primeiro ciclo: carga completa
 
-1. Abra http://localhost:8080 e entre com `admin` / `admin`.
-2. Ative a DAG `adventureworks_dw_incremental` (botão à esquerda do nome).
-   O Airflow dispara sozinho a primeira execução, que faz a **carga inicial
+1. Abra http://localhost:8080 e entre com `admin` / `admin`. Aparecem 3 DAGs:
+   `adventureworks_01_extracao`, `adventureworks_02_carga_dw` e
+   `adventureworks_03_qualidade_kpis`. A 02 e a 03 já vêm ativadas; elas só
+   rodam quando a anterior as dispara.
+2. Ative a DAG `adventureworks_01_extracao` (botão à esquerda do nome).
+   O Airflow dispara sozinho o primeiro ciclo, que faz a **carga inicial
    completa** (todas as linhas, porque o watermark ainda está em 1900-01-01).
-3. Clique no nome da DAG e acompanhe na aba **Grid** até todas as tarefas ficarem verdes.
+   Quando a 01 termina, ela dispara a 02; quando a 02 termina, ela dispara a 03.
+3. Acompanhe na lista de DAGs (ou na aba **Grid** de cada uma) até as 3
+   ficarem verdes. O ciclo leva cerca de 1 minuto.
 
-### 3. Segunda execução: nada mudou, nada é copiado
+### 3. Segundo ciclo: nada mudou, nada é copiado
 
-Dispare a DAG de novo pelo botão ▶ (*Trigger DAG*). Como a origem não mudou,
-todas as extrações processam **0 linhas**. Isso mostra que a carga é incremental.
+Dispare **só a DAG 01** de novo pelo botão ▶ (*Trigger DAG*); a 02 e a 03 rodam
+sozinhas em seguida. Como a origem não mudou, todas as extrações processam
+**0 linhas**. Isso mostra que a carga é incremental.
 
-### 4. Terceira execução: só o que mudou é copiado
+### 4. Terceiro ciclo: só o que mudou é copiado
 
 Simule alterações no banco de origem (um produto muda de preço, um item de
 pedido é corrigido e um pedido novo é criado):
@@ -96,7 +104,7 @@ docker compose exec -T aw-source psql -U postgres -d adventureworks < sql/04_sim
 > No PowerShell o `<` não funciona; use:
 > `Get-Content sql/04_simular_alteracoes_origem.sql | docker compose exec -T aw-source psql -U postgres -d adventureworks`
 
-Dispare a DAG mais uma vez. Agora só as tabelas alteradas têm linhas
+Dispare a DAG 01 mais uma vez e espere as 3 ficarem verdes. Agora só as tabelas alteradas têm linhas
 processadas, o produto 776 ganha uma **segunda versão** na `dim_product`
 (SCD Tipo 2) e o pedido novo entra na fato ligado a essa versão nova.
 
@@ -107,7 +115,7 @@ banco `adworks_dw`, usuário `postgres`, senha `postgres`. Abra o arquivo
 [`sql/05_consultas_evidencias.sql`](sql/05_consultas_evidencias.sql) e rode as
 consultas uma de cada vez. Elas mostram:
 
-* quantas linhas cada tarefa processou em cada execução (prova da carga incremental);
+* quantas linhas cada tarefa processou em cada ciclo (prova da carga incremental);
 * o histórico de versões do produto 776 (prova do SCD Tipo 2);
 * o resultado das 12 verificações de qualidade;
 * o tamanho de cada tabela e exemplos de KPIs.
@@ -133,7 +141,10 @@ O `-v` apaga os dados dos dois bancos. Depois é só voltar ao passo 1.
 
 ```
 dags/
-  adventureworks_dw_incremental.py   a DAG do Airflow (ordem das tarefas)
+  adventureworks_01_extracao.py      DAG 1: extração incremental OLTP -> staging (agendada @daily)
+  adventureworks_02_carga_dw.py      DAG 2: carga das dimensões e da fato (disparada pela DAG 1)
+  adventureworks_03_qualidade_kpis.py DAG 3: verificações de qualidade e KPIs (disparada pela DAG 2)
+  etl/common.py                      configurações comuns e a task que dispara a próxima DAG
   etl/tables.py                      quais tabelas são lidas da origem e de quais cada dimensão depende
   etl/extract.py                     extração incremental (watermark)
   etl/load.py                        carga das dimensões (SCD 1 e SCD 2), da fato e verificações de qualidade
@@ -184,28 +195,53 @@ da época, e os KPIs por categoria não "reescrevem o passado".
 
 Detalhes em [docs/dicionario_dados_dw.md](docs/dicionario_dados_dw.md).
 
-## Pipeline no Airflow
+## Pipeline no Airflow (3 DAGs encadeadas)
+
+A pipeline é dividida em 3 DAGs, uma por etapa do ETL. Cada uma termina
+disparando a próxima com um `TriggerDagRunOperator`, repassando o mesmo
+`run_id`. Assim, as 3 execuções de um ciclo aparecem com o mesmo identificador
+no Airflow e nas tabelas de evidência (`staging.etl_audit` e `staging.dq_check_results`).
 
 ```
-start -> ensure_dw_schema -> extract (15 tarefas em paralelo)
-      -> load_dimensions (6 tarefas) -> load_fact_sales
-      -> data_quality_checks -> publish_kpi_views -> end
+adventureworks_01_extracao   (agendada @daily)
+  start -> ensure_dw_schema -> extract (15 tarefas em paralelo)
+        -> disparar_adventureworks_02_carga_dw -> end
+                    │
+                    ▼
+adventureworks_02_carga_dw   (sem agendamento: disparada pela 01)
+  start -> load_dimensions (6 tarefas em paralelo) -> load_fact_sales
+        -> disparar_adventureworks_03_qualidade_kpis -> end
+                    │
+                    ▼
+adventureworks_03_qualidade_kpis   (sem agendamento: disparada pela 02)
+  start -> data_quality_checks -> publish_kpi_views -> end
 ```
 
-| Tarefa | O que faz |
-|---|---|
-| `ensure_dw_schema` | Executa o DDL idempotente (cria o que não existe, sem apagar dados) e os comentários do dicionário. |
-| `extract.<tabela>` | Uma tarefa por tabela de origem. Lê o watermark em `staging.etl_control`, busca só `modifieddate > watermark`, faz upsert no staging e avança o watermark na mesma transação. |
-| `load_dimensions.dim_product` | SCD Tipo 2: encerra a versão vigente e cria uma nova quando preço/categoria/subcategoria mudam; corrige nome, código, cor e tamanho em todas as versões (Tipo 1). |
-| `load_dimensions.dim_*` (demais) | Upsert SCD Tipo 1. Só atualiza linhas cujos atributos mudaram. |
-| `load_dimensions.dim_date` | Gera o calendário do 1º ano com pedidos até o fim do ano seguinte ao atual. |
-| `load_fact_sales` | Insere itens novos e atualiza itens cujo `ModifiedDate` (do item ou do cabeçalho) é maior que o gravado. Liga cada item à versão do produto vigente na data do pedido. |
-| `data_quality_checks` | Roda 12 verificações, grava o resultado em `staging.dq_check_results` e falha a DAG se alguma não passar. |
-| `publish_kpi_views` | Recria as views dos 10 KPIs. |
+| DAG | Tarefa | O que faz |
+|---|---|---|
+| 01 | `ensure_dw_schema` | Executa o DDL idempotente (cria o que não existe, sem apagar dados) e os comentários do dicionário. |
+| 01 | `extract.<tabela>` | Uma tarefa por tabela de origem. Lê o watermark em `staging.etl_control`, busca só `modifieddate > watermark`, faz upsert no staging e avança o watermark na mesma transação. |
+| 01 | `disparar_adventureworks_02_carga_dw` | Dispara a DAG 02 com o mesmo `run_id`. Só roda se todas as extrações deram certo. |
+| 02 | `load_dimensions.dim_product` | SCD Tipo 2: encerra a versão vigente e cria uma nova quando preço/categoria/subcategoria mudam; corrige nome, código, cor e tamanho em todas as versões (Tipo 1). |
+| 02 | `load_dimensions.dim_*` (demais) | Upsert SCD Tipo 1. Só atualiza linhas cujos atributos mudaram. |
+| 02 | `load_dimensions.dim_date` | Gera o calendário do 1º ano com pedidos até o fim do ano seguinte ao atual. |
+| 02 | `load_fact_sales` | Espera as 6 dimensões. Insere itens novos e atualiza itens cujo `ModifiedDate` (do item ou do cabeçalho) é maior que o gravado. Liga cada item à versão do produto vigente na data do pedido. |
+| 02 | `disparar_adventureworks_03_qualidade_kpis` | Dispara a DAG 03 com o mesmo `run_id`. |
+| 03 | `data_quality_checks` | Roda 12 verificações, grava o resultado em `staging.dq_check_results` e falha se alguma não passar. |
+| 03 | `publish_kpi_views` | Recria as views dos 10 KPIs. Só roda se a qualidade passou, então KPIs nunca são publicados sobre dados inconsistentes. |
 
-Cada dimensão espera **apenas** as extrações de que depende (ex.: `dim_product`
-espera product, productsubcategory e productcategory). Cada tarefa registra em
-`staging.etl_audit` quantas linhas processou, o que serve de evidência da carga incremental.
+**Por que dividir em 3 DAGs?** Cada DAG tem uma responsabilidade só (extrair,
+carregar, validar/publicar). Isso deixa cada etapa mais fácil de entender, de
+acompanhar no Airflow e de reexecutar sozinha: se a qualidade falhar, por
+exemplo, dá para corrigir e disparar só a DAG 03, sem extrair tudo de novo.
+Se uma DAG falhar, a seguinte não é disparada, então o DW nunca recebe uma
+carga pela metade. As DAGs 02 e 03 não têm agendamento próprio: quem define
+quando o ciclo roda é a DAG 01.
+
+Cada tarefa de extração e carga registra em `staging.etl_audit` quantas linhas
+processou, o que serve de evidência da carga incremental.
+
+![DAGs no Airflow](docs/prints/01_airflow_lista_dags.png)
 
 ### Estratégia incremental
 
@@ -253,7 +289,9 @@ Definições, resultados e padrões encontrados em [docs/indicadores.md](docs/in
 | Sintoma | O que fazer |
 |---|---|
 | A página do Airflow não abre | Espere 1 ou 2 minutos depois do `up` e recarregue. Confira com `docker compose ps`. |
-| A DAG não aparece | Confira se não há erro em *Browse > DAG Import Errors* e se a pasta `dags/` está no projeto. |
+| Alguma DAG não aparece | Confira se não há erro em *Browse > DAG Import Errors* e se a pasta `dags/` está no projeto. |
+| A DAG 01 terminou mas a 02 (ou a 03) não rodou | Confira se a DAG 02/03 está ativada (botão à esquerda do nome). Elas vêm ativadas, mas se alguém pausou, o disparo fica na fila até ativar. |
+| Ainda aparece a DAG antiga `adventureworks_dw_incremental` | É do histórico do Airflow. Rode `docker compose down -v` e suba de novo. |
 | Porta já em uso (5433, 5439 ou 8080) | Feche o programa que usa a porta ou mude a porta no `.env` (veja `.env.example`). |
 | Quero repetir a demonstração do zero | `docker compose down -v` e volte ao passo 1. |
 
