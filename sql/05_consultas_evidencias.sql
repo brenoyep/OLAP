@@ -1,7 +1,7 @@
 -- =====================================================================
 -- Consultas de evidência (para conferir o DW e tirar os prints do artigo)
 -- Rode no banco do DW (adworks_dw, porta 5439), por exemplo no DBeaver,
--- uma consulta de cada vez. Melhor depois da 3ª execução da DAG
+-- uma consulta de cada vez. Melhor depois do 3º ciclo da pipeline
 -- (carga inicial -> reexecução sem alterações -> execução após o script 04).
 -- =====================================================================
 
@@ -14,7 +14,7 @@ FROM staging.etl_audit
 WHERE rows_affected > 0
 ORDER BY audit_id;
 
--- 1b) Resumo por execução (uma linha por execução da DAG)
+-- 1b) Resumo por ciclo (as 3 DAGs de um ciclo compartilham o mesmo dag_run_id)
 SELECT dag_run_id,
        MIN(logged_at)::timestamp(0)                       AS inicio,
        SUM(rows_affected) FILTER (WHERE step = 'extract')  AS linhas_extraidas,
@@ -47,7 +47,7 @@ WHERE dp.product_id = 776
 GROUP BY dp.version, dp.list_price
 ORDER BY dp.version;
 
--- 4) Verificações de qualidade da última execução da DAG
+-- 4) Verificações de qualidade do último ciclo (DAG 03)
 SELECT check_name, description, found_value, passed, checked_at
 FROM staging.dq_check_results
 WHERE dag_run_id = (SELECT dag_run_id FROM staging.dq_check_results

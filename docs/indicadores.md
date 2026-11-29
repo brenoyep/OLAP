@@ -1,7 +1,7 @@
 # Indicadores (KPIs): definição, cálculo e padrões observados
 
 Os 10 indicadores são views SQL no schema `kpi` ([sql/02_kpis.sql](../sql/02_kpis.sql)),
-recriadas pela task `publish_kpi_views` ao fim de cada execução da DAG.
+recriadas pela task `publish_kpi_views` (DAG `adventureworks_03_qualidade_kpis`) ao fim de cada ciclo.
 Os números abaixo vêm da carga inicial completa (121.317 itens, 31.465 pedidos),
 e o resultado integral de cada view está em
 [resultados/resultados_kpis.md](resultados/resultados_kpis.md).

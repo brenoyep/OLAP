@@ -169,7 +169,8 @@ EXTRACTIONS = {
     },
 }
 
-# Quais extrações cada carga de dimensão precisa (dependências na DAG).
+# Quais extrações alimentam cada dimensão (documentação da linhagem; as
+# extrações rodam todas na DAG 01, antes de a DAG 02 carregar as dimensões).
 DIMENSION_SOURCES = {
     "dim_product": ["production.product", "production.productsubcategory",
                     "production.productcategory"],

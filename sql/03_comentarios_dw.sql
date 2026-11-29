@@ -97,7 +97,7 @@ COMMENT ON COLUMN staging.etl_control.last_extracted_timestamp IS 'Maior Modifie
 COMMENT ON COLUMN staging.etl_control.last_run_datetime        IS 'Data/hora da última extração';
 COMMENT ON COLUMN staging.etl_control.rows_processed           IS 'Linhas extraídas na última execução';
 
-COMMENT ON TABLE staging.etl_audit IS 'Auditoria: linhas processadas por task em cada execução da DAG';
+COMMENT ON TABLE staging.etl_audit IS 'Auditoria: linhas processadas por task em cada ciclo da pipeline (as 3 DAGs compartilham o run_id)';
 COMMENT ON COLUMN staging.etl_audit.dag_run_id     IS 'run_id da execução do Airflow';
 COMMENT ON COLUMN staging.etl_audit.step           IS 'Etapa: extract, load_dimension ou load_fact';
 COMMENT ON COLUMN staging.etl_audit.object_name    IS 'Tabela de origem ou de destino processada';
@@ -107,7 +107,7 @@ COMMENT ON COLUMN staging.etl_audit.watermark_to   IS 'Watermark depois da extra
 COMMENT ON COLUMN staging.etl_audit.logged_at      IS 'Data/hora do registro';
 
 COMMENT ON TABLE staging.dq_check_results IS 'Resultado das verificações de qualidade (task data_quality_checks), uma linha por verificação e execução';
-COMMENT ON COLUMN staging.dq_check_results.dag_run_id  IS 'Execução da DAG (run_id do Airflow)';
+COMMENT ON COLUMN staging.dq_check_results.dag_run_id  IS 'Ciclo da pipeline (run_id do Airflow, igual nas 3 DAGs)';
 COMMENT ON COLUMN staging.dq_check_results.check_name  IS 'Nome curto da verificação';
 COMMENT ON COLUMN staging.dq_check_results.description IS 'O que a verificação procura';
 COMMENT ON COLUMN staging.dq_check_results.found_value IS 'Valor encontrado (0 = nenhum problema)';

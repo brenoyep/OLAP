@@ -178,7 +178,7 @@ O membro desconhecido evita FK nula na fato, já que os pedidos online não têm
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `audit_id` | BIGSERIAL PK | Identificador |
-| `dag_run_id` | VARCHAR(250) | `run_id` do Airflow |
+| `dag_run_id` | VARCHAR(250) | `run_id` do Airflow (igual nas 3 DAGs do mesmo ciclo) |
 | `step` | VARCHAR(30) | `extract`, `load_dimension` ou `load_fact` |
 | `object_name` | VARCHAR(100) | Tabela processada |
 | `rows_affected` | INT | Linhas inseridas/atualizadas |
@@ -190,14 +190,14 @@ O membro desconhecido evita FK nula na fato, já que os pedidos online não têm
 | Coluna | Tipo | Descrição |
 |---|---|---|
 | `check_id` | BIGSERIAL | PK |
-| `dag_run_id` | VARCHAR(250) | Execução da DAG |
+| `dag_run_id` | VARCHAR(250) | Ciclo da pipeline (run_id, igual nas 3 DAGs) |
 | `check_name` | VARCHAR(100) | Nome curto da verificação |
 | `description` | VARCHAR(300) | O que a verificação procura |
 | `found_value` | NUMERIC | Valor encontrado (0 = nenhum problema) |
 | `passed` | BOOLEAN | `TRUE` se passou |
 | `checked_at` | TIMESTAMP | Momento da verificação |
 
-A task `data_quality_checks` roda 12 verificações a cada execução, grava todas aqui e só depois falha a DAG se alguma não passou:
+A task `data_quality_checks` (DAG `adventureworks_03_qualidade_kpis`) roda 12 verificações a cada ciclo, grava todas aqui e só depois falha a DAG se alguma não passou:
 
 | Grupo | Verificação (`check_name`) | O que confere |
 |---|---|---|

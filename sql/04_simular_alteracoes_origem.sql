@@ -1,9 +1,10 @@
 -- =====================================================================
 -- Simulação de alterações no OLTP (banco adventureworks) para demonstrar
--- a carga incremental. Rode no banco de ORIGEM e depois dispare a DAG:
+-- a carga incremental. Rode no banco de ORIGEM e depois dispare a DAG
+-- adventureworks_01_extracao (ela dispara a 02 e a 03):
 --   docker compose exec -T aw-source psql -U postgres -d adventureworks < sql/04_simular_alteracoes_origem.sql
 --
--- Resultado esperado na execução seguinte da DAG:
+-- Resultado esperado no ciclo seguinte da pipeline:
 --   * extract.production_product       -> 1 linha  (produto alterado)
 --   * extract.sales_salesorderheader   -> 2 linhas (pedido novo + pedido alterado)
 --   * extract.sales_salesorderdetail   -> 2 linhas (item novo + item alterado)
