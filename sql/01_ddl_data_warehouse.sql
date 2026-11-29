@@ -159,6 +159,17 @@ CREATE TABLE IF NOT EXISTS staging.etl_audit (
     logged_at      TIMESTAMP NOT NULL DEFAULT now()
 );
 
+-- Resultado de cada verificação de qualidade, por execução da DAG.
+CREATE TABLE IF NOT EXISTS staging.dq_check_results (
+    check_id     BIGSERIAL PRIMARY KEY,
+    dag_run_id   VARCHAR(250) NOT NULL,
+    check_name   VARCHAR(100) NOT NULL,
+    description  VARCHAR(300) NOT NULL,
+    found_value  NUMERIC NOT NULL,          -- valor encontrado (0 = sem problema)
+    passed       BOOLEAN NOT NULL,
+    checked_at   TIMESTAMP NOT NULL DEFAULT now()
+);
+
 INSERT INTO staging.etl_control (source_table) VALUES
     ('sales.salesorderheader'),
     ('sales.salesorderdetail'),
@@ -193,9 +204,13 @@ CREATE TABLE IF NOT EXISTS dw.dim_date (
     is_weekend  BOOLEAN NOT NULL
 );
 
+-- dim_product é SCD Tipo 2 (híbrida): mudanças de preço de tabela, categoria
+-- ou subcategoria criam uma nova versão (nova linha, nova product_key);
+-- correções de nome, código, cor e tamanho sobrescrevem todas as versões (Tipo 1).
+-- Vigência no intervalo [valid_from, valid_to).
 CREATE TABLE IF NOT EXISTS dw.dim_product (
     product_key          SERIAL PRIMARY KEY,
-    product_id           INT NOT NULL UNIQUE,      -- chave natural
+    product_id           INT NOT NULL,             -- chave natural (repete entre versões)
     product_name         VARCHAR(100) NOT NULL,
     product_number       VARCHAR(25) NOT NULL,
     color                VARCHAR(15),
@@ -203,9 +218,28 @@ CREATE TABLE IF NOT EXISTS dw.dim_product (
     category_name        VARCHAR(50),
     subcategory_name     VARCHAR(50),
     list_price           NUMERIC(19,4),
+    valid_from           TIMESTAMP NOT NULL DEFAULT '1900-01-01',
+    valid_to             TIMESTAMP NOT NULL DEFAULT '9999-12-31',
+    is_current           BOOLEAN   NOT NULL DEFAULT TRUE,
+    version              SMALLINT  NOT NULL DEFAULT 1,
     source_modified_date TIMESTAMP NOT NULL,
     dw_load_date         TIMESTAMP NOT NULL DEFAULT now()
 );
+
+-- Migração de um DW criado antes do SCD Tipo 2 (dim_product era SCD Tipo 1)
+ALTER TABLE dw.dim_product DROP CONSTRAINT IF EXISTS dim_product_product_id_key;
+ALTER TABLE dw.dim_product ADD COLUMN IF NOT EXISTS valid_from TIMESTAMP NOT NULL DEFAULT '1900-01-01';
+ALTER TABLE dw.dim_product ADD COLUMN IF NOT EXISTS valid_to   TIMESTAMP NOT NULL DEFAULT '9999-12-31';
+ALTER TABLE dw.dim_product ADD COLUMN IF NOT EXISTS is_current BOOLEAN   NOT NULL DEFAULT TRUE;
+ALTER TABLE dw.dim_product ADD COLUMN IF NOT EXISTS version    SMALLINT  NOT NULL DEFAULT 1;
+
+-- No máximo uma versão vigente por produto; busca da versão pela data da venda
+CREATE UNIQUE INDEX IF NOT EXISTS uq_dim_product_current
+    ON dw.dim_product(product_id) WHERE is_current;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_dim_product_version
+    ON dw.dim_product(product_id, version);
+CREATE INDEX IF NOT EXISTS idx_dim_product_validity
+    ON dw.dim_product(product_id, valid_from, valid_to);
 
 CREATE TABLE IF NOT EXISTS dw.dim_customer (
     customer_key         SERIAL PRIMARY KEY,

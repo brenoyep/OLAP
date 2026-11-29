@@ -1,45 +1,22 @@
 """
 Transformação e carga do Data Warehouse (staging -> dw).
 
-Dimensões: SCD Tipo 1 (sobrescrita). O upsert só atualiza uma linha quando
-algum atributo realmente mudou (cláusula WHERE ... IS DISTINCT FROM), então
-o número de linhas afetadas mostra exatamente o que foi inserido/alterado.
+Dimensões:
+  * dim_product: SCD Tipo 2 (híbrida). Mudança de preço de tabela, categoria
+    ou subcategoria fecha a versão vigente (valid_to, is_current = FALSE) e
+    cria uma versão nova. Correções de nome, código, cor e tamanho são
+    Tipo 1: sobrescrevem todas as versões do produto.
+  * demais dimensões: SCD Tipo 1 (sobrescrita).
+  Em todos os casos só conta como alteração o que realmente mudou (cláusula
+  IS DISTINCT FROM), então o número de linhas afetadas mostra exatamente o
+  que foi inserido/alterado.
 
 Fato: só entram itens novos ou cujo ModifiedDate (do item ou do cabeçalho do
-pedido) é maior que o já gravado no DW.
+pedido) é maior que o já gravado no DW. Cada venda é ligada à versão do
+produto vigente na data do pedido.
 """
 
 DIMENSION_SQL = {
-    "dim_product": """
-        INSERT INTO dw.dim_product AS d (
-            product_id, product_name, product_number, color, size,
-            category_name, subcategory_name, list_price, source_modified_date
-        )
-        SELECT p.product_id, p.product_name, p.product_number, p.color, p.size,
-               pc.name, psc.name, p.list_price,
-               GREATEST(p.modified_date, psc.modified_date, pc.modified_date)
-        FROM staging.stg_product p
-        LEFT JOIN staging.stg_product_subcategory psc
-               ON p.product_subcategory_id = psc.product_subcategory_id
-        LEFT JOIN staging.stg_product_category pc
-               ON psc.product_category_id = pc.product_category_id
-        ON CONFLICT (product_id) DO UPDATE SET
-            product_name = EXCLUDED.product_name,
-            product_number = EXCLUDED.product_number,
-            color = EXCLUDED.color,
-            size = EXCLUDED.size,
-            category_name = EXCLUDED.category_name,
-            subcategory_name = EXCLUDED.subcategory_name,
-            list_price = EXCLUDED.list_price,
-            source_modified_date = EXCLUDED.source_modified_date,
-            dw_load_date = now()
-        WHERE (d.product_name, d.product_number, d.color, d.size,
-               d.category_name, d.subcategory_name, d.list_price)
-              IS DISTINCT FROM
-              (EXCLUDED.product_name, EXCLUDED.product_number, EXCLUDED.color,
-               EXCLUDED.size, EXCLUDED.category_name, EXCLUDED.subcategory_name,
-               EXCLUDED.list_price)
-    """,
     "dim_customer": """
         WITH primary_address AS (
             SELECT DISTINCT ON (business_entity_id) business_entity_id, address_id
@@ -130,6 +107,82 @@ DIMENSION_SQL = {
     """,
 }
 
+# ---------------------------------------------------------------------
+# dim_product - SCD Tipo 2 (executado em 4 passos na mesma transação)
+# ---------------------------------------------------------------------
+# Atributos com histórico (Tipo 2): list_price, category_name, subcategory_name
+# Atributos sobrescritos (Tipo 1): product_name, product_number, color, size
+DIM_PRODUCT_SCD2_SQL = {
+    # 1) Estado atual de cada produto no staging (produto + hierarquia)
+    "source": """
+        CREATE TEMP TABLE tmp_product_src ON COMMIT DROP AS
+        SELECT p.product_id, p.product_name, p.product_number, p.color, p.size,
+               pc.name  AS category_name,
+               psc.name AS subcategory_name,
+               p.list_price,
+               GREATEST(p.modified_date, psc.modified_date, pc.modified_date)
+                   AS source_modified_date
+        FROM staging.stg_product p
+        LEFT JOIN staging.stg_product_subcategory psc
+               ON p.product_subcategory_id = psc.product_subcategory_id
+        LEFT JOIN staging.stg_product_category pc
+               ON psc.product_category_id = pc.product_category_id
+    """,
+    # 2) Tipo 1: corrige atributos descritivos em todas as versões
+    "scd1_update": """
+        UPDATE dw.dim_product d SET
+            product_name = s.product_name,
+            product_number = s.product_number,
+            color = s.color,
+            size = s.size,
+            dw_load_date = now()
+        FROM tmp_product_src s
+        WHERE d.product_id = s.product_id
+          AND (d.product_name, d.product_number, d.color, d.size)
+              IS DISTINCT FROM (s.product_name, s.product_number, s.color, s.size)
+    """,
+    # 3) Tipo 2: fecha a versão vigente quando um atributo histórico mudou
+    "scd2_expire": """
+        UPDATE dw.dim_product d SET
+            valid_to = s.source_modified_date,
+            is_current = FALSE,
+            dw_load_date = now()
+        FROM tmp_product_src s
+        WHERE d.product_id = s.product_id
+          AND d.is_current
+          AND (d.list_price, d.category_name, d.subcategory_name)
+              IS DISTINCT FROM (s.list_price, s.category_name, s.subcategory_name)
+    """,
+    # 4) Insere a versão nova (produto alterado) ou a primeira versão (produto
+    #    novo). A primeira versão vale desde 1900-01-01 para cobrir todas as
+    #    vendas antigas; as seguintes valem a partir da data da alteração.
+    "scd2_insert": """
+        INSERT INTO dw.dim_product (
+            product_id, product_name, product_number, color, size,
+            category_name, subcategory_name, list_price,
+            valid_from, valid_to, is_current, version, source_modified_date
+        )
+        SELECT s.product_id, s.product_name, s.product_number, s.color, s.size,
+               s.category_name, s.subcategory_name, s.list_price,
+               CASE WHEN prev.product_id IS NULL THEN TIMESTAMP '1900-01-01'
+                    ELSE s.source_modified_date END,
+               TIMESTAMP '9999-12-31',
+               TRUE,
+               COALESCE(prev.last_version, 0) + 1,
+               s.source_modified_date
+        FROM tmp_product_src s
+        LEFT JOIN (
+            SELECT product_id, MAX(version) AS last_version
+            FROM dw.dim_product GROUP BY product_id
+        ) prev ON prev.product_id = s.product_id
+        WHERE NOT EXISTS (
+            SELECT 1 FROM dw.dim_product cur
+            WHERE cur.product_id = s.product_id AND cur.is_current
+        )
+        RETURNING (version = 1) AS is_new_product
+    """,
+}
+
 # dim_date é gerada (não vem do OLTP): do 1º ano com pedidos até o fim do
 # ano seguinte ao atual, para aceitar pedidos novos inseridos na origem.
 DIM_DATE_SQL = """
@@ -189,7 +242,9 @@ FACT_SQL = """
            s.row_modified_date
     FROM source_rows s
     JOIN staging.stg_product p        ON s.product_id = p.product_id
-    JOIN dw.dim_product dp            ON s.product_id = dp.product_id
+    JOIN dw.dim_product dp            ON s.product_id = dp.product_id   -- versão vigente
+                                     AND s.order_date >= dp.valid_from  -- na data do pedido
+                                     AND s.order_date <  dp.valid_to    -- (SCD Tipo 2)
     JOIN dw.dim_customer dc           ON s.customer_id = dc.customer_id
     JOIN dw.dim_sales_territory dt    ON s.territory_id = dt.territory_id
     JOIN dw.dim_promotion dpr         ON s.special_offer_id = dpr.special_offer_id
@@ -217,32 +272,116 @@ FACT_SQL = """
     RETURNING (xmax = 0) AS inserted
 """
 
-# Cada verificação deve retornar 0 para o DW ser considerado consistente.
-QUALITY_CHECKS = {
-    "itens do staging que não chegaram na fato": """
+# Verificações de qualidade: (nome curto, descrição, SQL).
+# Cada SQL deve retornar 0 para o DW ser considerado consistente; o resultado
+# de todas é gravado em staging.dq_check_results a cada execução da DAG.
+QUALITY_CHECKS = [
+    # --- Completude: tudo o que veio da origem chegou ao DW ---------------
+    ("completude_itens",
+     "Itens de pedido do staging que não chegaram à fato",
+     """
         SELECT COUNT(*) FROM staging.stg_sales_order_detail d
         LEFT JOIN dw.fact_sales f
                ON f.sales_order_id = d.sales_order_id
               AND f.sales_order_detail_id = d.sales_order_detail_id
         WHERE f.sales_key IS NULL
-    """,
-    "receita da fato diferente da receita do staging": """
-        SELECT CASE WHEN ABS(
+     """),
+    ("completude_pedidos",
+     "Diferença entre o nº de pedidos com itens no staging e na fato",
+     """
+        SELECT ABS(
+            (SELECT COUNT(DISTINCT sales_order_id) FROM staging.stg_sales_order_detail) -
+            (SELECT COUNT(DISTINCT sales_order_id) FROM dw.fact_sales))
+     """),
+    # --- Reconciliação: os totais batem com a origem ----------------------
+    ("reconciliacao_receita",
+     "Diferença de valor entre a receita da fato e a do staging",
+     """
+        SELECT ROUND(ABS(
             (SELECT COALESCE(SUM(line_total), 0) FROM dw.fact_sales) -
             (SELECT COALESCE(SUM(line_total), 0) FROM staging.stg_sales_order_detail)
-        ) < 0.01 THEN 0 ELSE 1 END
-    """,
-    "linhas duplicadas na fato pela chave natural": """
+        ), 2)
+     """),
+    ("reconciliacao_quantidade",
+     "Diferença entre a quantidade vendida na fato e no staging",
+     """
+        SELECT ABS(
+            (SELECT COALESCE(SUM(order_qty), 0) FROM dw.fact_sales) -
+            (SELECT COALESCE(SUM(order_qty), 0) FROM staging.stg_sales_order_detail))
+     """),
+    # --- Unicidade --------------------------------------------------------
+    ("unicidade_fato",
+     "Itens duplicados na fato pela chave natural (pedido, item)",
+     """
         SELECT COUNT(*) FROM (
             SELECT sales_order_id, sales_order_detail_id FROM dw.fact_sales
             GROUP BY 1, 2 HAVING COUNT(*) > 1
         ) x
-    """,
-    "valores negativos em métricas": """
+     """),
+    # --- Validade e consistência das métricas -----------------------------
+    ("validade_metricas",
+     "Itens com quantidade <= 0, valor negativo ou desconto fora de 0 a 100%",
+     """
         SELECT COUNT(*) FROM dw.fact_sales
-        WHERE order_qty <= 0 OR line_total < 0 OR standard_cost < 0
-    """,
-}
+        WHERE order_qty <= 0 OR unit_price < 0 OR line_total < 0
+           OR standard_cost < 0 OR unit_price_discount NOT BETWEEN 0 AND 1
+     """),
+    ("consistencia_line_total",
+     "Itens em que line_total difere de qtd x preço x (1 - desconto)",
+     """
+        SELECT COUNT(*) FROM dw.fact_sales
+        WHERE ABS(line_total - order_qty * unit_price * (1 - unit_price_discount)) > 0.01
+     """),
+    # --- Regras de negócio ------------------------------------------------
+    ("regra_canal_vendedor",
+     "Vendas online ligadas a um vendedor (online deve usar o membro -1)",
+     """
+        SELECT COUNT(*) FROM dw.fact_sales
+        WHERE online_order_flag AND sales_person_key <> -1
+     """),
+    # --- SCD Tipo 2 da dim_product ----------------------------------------
+    ("scd2_uma_versao_vigente",
+     "Produtos do staging sem exatamente uma versão vigente na dim_product",
+     """
+        SELECT COUNT(*) FROM staging.stg_product p
+        LEFT JOIN (
+            SELECT product_id, COUNT(*) AS n FROM dw.dim_product
+            WHERE is_current GROUP BY product_id
+        ) c ON c.product_id = p.product_id
+        WHERE COALESCE(c.n, 0) <> 1
+     """),
+    ("scd2_vigencias_continuas",
+     "Versões de produto com vigência sobreposta ou com buraco entre versões",
+     """
+        SELECT COUNT(*) FROM (
+            SELECT valid_to,
+                   LEAD(valid_from) OVER (PARTITION BY product_id ORDER BY version) AS next_from
+            FROM dw.dim_product
+        ) v
+        WHERE next_from IS NOT NULL AND next_from <> valid_to
+     """),
+    ("scd2_venda_na_vigencia",
+     "Vendas ligadas a uma versão de produto que não vigorava na data do pedido",
+     """
+        SELECT COUNT(*) FROM dw.fact_sales f
+        JOIN staging.stg_sales_order_header h ON h.sales_order_id = f.sales_order_id
+        JOIN dw.dim_product dp ON dp.product_key = f.product_key
+        WHERE NOT (h.order_date >= dp.valid_from AND h.order_date < dp.valid_to)
+     """),
+    # --- Atualidade da carga incremental ----------------------------------
+    ("watermark_atualizado",
+     "Tabelas cujo watermark é menor que o maior ModifiedDate do staging",
+     """
+        SELECT COUNT(*) FROM (VALUES
+            ('sales.salesorderheader', (SELECT MAX(modified_date) FROM staging.stg_sales_order_header)),
+            ('sales.salesorderdetail', (SELECT MAX(modified_date) FROM staging.stg_sales_order_detail)),
+            ('production.product',     (SELECT MAX(modified_date) FROM staging.stg_product)),
+            ('sales.customer',         (SELECT MAX(modified_date) FROM staging.stg_customer))
+        ) AS t(source_table, max_staging)
+        JOIN staging.etl_control c USING (source_table)
+        WHERE c.last_extracted_timestamp < t.max_staging
+     """),
+]
 
 
 def _audit(cur, run_id: str, step: str, obj: str, rows: int) -> None:
@@ -254,12 +393,38 @@ def _audit(cur, run_id: str, step: str, obj: str, rows: int) -> None:
 
 
 def load_dimension(dw_conn, name: str, run_id: str = "manual") -> dict:
+    if name == "dim_product":
+        return load_dim_product(dw_conn, run_id)
     with dw_conn:
         with dw_conn.cursor() as cur:
             cur.execute(DIMENSION_SQL[name])
             rows = cur.rowcount
             _audit(cur, run_id, "load_dimension", f"dw.{name}", rows)
     return {"dimension": name, "rows_inserted_or_updated": rows}
+
+
+def load_dim_product(dw_conn, run_id: str = "manual") -> dict:
+    """SCD Tipo 2 da dim_product: os 4 passos rodam numa única transação."""
+    with dw_conn:
+        with dw_conn.cursor() as cur:
+            cur.execute(DIM_PRODUCT_SCD2_SQL["source"])
+            cur.execute(DIM_PRODUCT_SCD2_SQL["scd1_update"])
+            scd1_updated = cur.rowcount
+            cur.execute(DIM_PRODUCT_SCD2_SQL["scd2_expire"])
+            expired = cur.rowcount
+            cur.execute(DIM_PRODUCT_SCD2_SQL["scd2_insert"])
+            flags = [r[0] for r in cur.fetchall()]
+            new_products = sum(1 for f in flags if f)
+            new_versions = len(flags) - new_products
+            _audit(cur, run_id, "load_dimension", "dw.dim_product",
+                   scd1_updated + len(flags))
+            _audit(cur, run_id, "load_dimension",
+                   "dw.dim_product (SCD2: versões encerradas)", expired)
+    return {"dimension": "dim_product",
+            "new_products": new_products,
+            "new_versions_scd2": new_versions,
+            "expired_versions_scd2": expired,
+            "updated_scd1": scd1_updated}
 
 
 def load_dim_date(dw_conn, run_id: str = "manual") -> dict:
@@ -282,14 +447,25 @@ def load_fact_sales(dw_conn, run_id: str = "manual") -> dict:
     return {"fact": "fact_sales", "inserted": inserted, "updated": updated}
 
 
-def run_quality_checks(dw_conn) -> dict:
+def run_quality_checks(dw_conn, run_id: str = "manual") -> dict:
+    """Roda todas as verificações, grava o resultado em
+    staging.dq_check_results e falha a task se alguma não passar."""
     results = {}
-    with dw_conn.cursor() as cur:
-        for name, sql in QUALITY_CHECKS.items():
-            cur.execute(sql)
-            results[name] = cur.fetchone()[0]
-    dw_conn.rollback()
-    failed = {k: v for k, v in results.items() if v}
+    with dw_conn:
+        with dw_conn.cursor() as cur:
+            for name, description, sql in QUALITY_CHECKS:
+                cur.execute(sql)
+                value = cur.fetchone()[0] or 0
+                passed = value == 0
+                results[name] = {"valor": float(value), "ok": passed}
+                cur.execute(
+                    "INSERT INTO staging.dq_check_results "
+                    "(dag_run_id, check_name, description, found_value, passed) "
+                    "VALUES (%s, %s, %s, %s, %s)",
+                    (run_id, name, description, value, passed),
+                )
+    # o resultado já foi gravado (commit) antes de a task falhar
+    failed = {k: v["valor"] for k, v in results.items() if not v["ok"]}
     if failed:
         raise ValueError(f"Falha na verificação de qualidade: {failed}")
     return results

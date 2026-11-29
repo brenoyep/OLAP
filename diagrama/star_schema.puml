@@ -52,7 +52,7 @@ entity "dw.dim_date" as dim_date #FFF2CC {
   is_weekend : BOOLEAN
 }
 
-entity "dw.dim_product" as dim_product #D5E8D4 {
+entity "dw.dim_product (SCD Tipo 2)" as dim_product #D5E8D4 {
   * product_key : SERIAL <<PK>>
   --
   product_id : INT <<NK>>
@@ -62,7 +62,13 @@ entity "dw.dim_product" as dim_product #D5E8D4 {
   size : VARCHAR(10)
   category_name : VARCHAR(50)
   subcategory_name : VARCHAR(50)
-  list_price : NUMERIC(19,4)
+  list_price : NUMERIC(19,4) <<SCD2>>
+  --
+  valid_from : TIMESTAMP <<SCD2>>
+  valid_to : TIMESTAMP <<SCD2>>
+  is_current : BOOLEAN <<SCD2>>
+  version : SMALLINT <<SCD2>>
+  --
   source_modified_date : TIMESTAMP
   dw_load_date : TIMESTAMP
 }

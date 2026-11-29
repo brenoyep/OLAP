@@ -9,7 +9,7 @@ Scripts relacionados: `sql/01_ddl_data_warehouse.sql` (estrutura), `sql/03_comen
 | Processo de negócio | Vendas (pedidos de venda do AdventureWorks) |
 | Granularidade da fato | **Uma linha por item de pedido de venda** (uma linha de `sales.salesorderdetail`, identificada por `sales_order_id` + `sales_order_detail_id`) |
 | Padrão | Star Schema: 1 fato e 6 dimensões, sem tabelas de dimensão normalizadas (sem snowflake) |
-| Histórico das dimensões | SCD Tipo 1 (sobrescrita) em todas |
+| Histórico das dimensões | **SCD Tipo 2** em `dim_product` (preço de tabela, categoria e subcategoria); SCD Tipo 1 (sobrescrita) nas demais |
 | Banco | PostgreSQL; origem OLTP também em PostgreSQL |
 | Schemas | `staging` (cópia incremental do OLTP e controle), `dw` (modelo estrela), `kpi` (views dos indicadores) |
 | Tipo de fato | Transacional; as métricas `order_qty` e `line_total` são aditivas em todas as dimensões |
@@ -42,7 +42,7 @@ Versão completa em `diagrama/star_schema.puml` (PlantUML) e `diagrama/star_sche
 |---|---|---|---|---|
 | `sales_key` | BIGSERIAL | PK | — | Chave substituta da fato |
 | `date_key` | INT | FK → `dim_date` | `salesorderheader.orderdate` | Data do pedido em `YYYYMMDD` |
-| `product_key` | INT | FK → `dim_product` | `salesorderdetail.productid` | Produto vendido |
+| `product_key` | INT | FK → `dim_product` | `salesorderdetail.productid` + `orderdate` | Versão do produto vigente na data do pedido (SCD Tipo 2) |
 | `customer_key` | INT | FK → `dim_customer` | `salesorderheader.customerid` | Cliente do pedido |
 | `territory_key` | INT | FK → `dim_sales_territory` | `salesorderheader.territoryid` | Território do pedido |
 | `sales_person_key` | INT | FK → `dim_sales_person` | `salesorderheader.salespersonid` | Vendedor; `-1` quando não há vendedor (venda online) |
@@ -83,19 +83,32 @@ Hierarquia: ano > trimestre > mês > dia.
 
 | Coluna | Tipo | Chave | Origem (OLTP) | Descrição |
 |---|---|---|---|---|
-| `product_key` | SERIAL | PK | — | Chave substituta |
-| `product_id` | INT | Natural (única) | `production.product.productid` | Chave natural |
+| `product_key` | SERIAL | PK | — | Chave substituta, **uma por versão** do produto |
+| `product_id` | INT | Natural | `production.product.productid` | Chave natural (repete entre versões; única entre as vigentes) |
 | `product_name` | VARCHAR(100) | — | `product.name` | Nome |
 | `product_number` | VARCHAR(25) | — | `product.productnumber` | Código |
 | `color` | VARCHAR(15) | — | `product.color` | Cor (pode ser nula) |
 | `size` | VARCHAR(10) | — | `product.size` | Tamanho (pode ser nulo) |
 | `category_name` | VARCHAR(50) | — | `productcategory.name` | Categoria |
 | `subcategory_name` | VARCHAR(50) | — | `productsubcategory.name` | Subcategoria |
-| `list_price` | NUMERIC(19,4) | — | `product.listprice` | Preço de tabela atual |
+| `list_price` | NUMERIC(19,4) | — | `product.listprice` | Preço de tabela da versão |
+| `valid_from` | TIMESTAMP | SCD 2 | — | Início da vigência (1900-01-01 na 1ª versão; `modifieddate` da alteração nas seguintes) |
+| `valid_to` | TIMESTAMP | SCD 2 | — | Fim da vigência, exclusivo (9999-12-31 na versão vigente) |
+| `is_current` | BOOLEAN | SCD 2 | — | `TRUE` na versão vigente (no máximo uma por produto) |
+| `version` | SMALLINT | SCD 2 | — | Número da versão (1, 2, ...) |
 | `source_modified_date` | TIMESTAMP | Controle ETL | maior `modifieddate` de produto, subcategoria e categoria | — |
 | `dw_load_date` | TIMESTAMP | Controle ETL | — | Última gravação |
 
 Hierarquia: categoria > subcategoria > produto. As três tabelas do OLTP foram achatadas em uma só dimensão para manter a estrela.
+
+**SCD Tipo 2 (híbrida).** A `dim_product` guarda o histórico:
+
+| Atributo | Tratamento | O que acontece quando muda na origem |
+|---|---|---|
+| `list_price`, `category_name`, `subcategory_name` | Tipo 2 | A versão vigente é encerrada (`valid_to` = data da alteração, `is_current` = FALSE) e uma nova versão é inserida com nova `product_key` |
+| `product_name`, `product_number`, `color`, `size` | Tipo 1 | O valor é corrigido em todas as versões (é tratado como correção de cadastro, não como fato histórico) |
+
+A fato liga cada venda à versão vigente na data do pedido: `order_date >= valid_from AND order_date < valid_to`. Assim, vendas antigas continuam com o preço e a categoria da época, e só as vendas novas usam a versão nova. Exemplo real (gerado pelo `sql/04_simular_alteracoes_origem.sql`): o produto 776 tem a versão 1 (preço 3.374,99, 228 itens vendidos entre 2022 e 2023) e a versão 2 (preço 3.712,49, usada só pelo pedido novo).
 
 ## 4. Dimensão `dw.dim_customer`
 
@@ -172,6 +185,35 @@ O membro desconhecido evita FK nula na fato, já que os pedidos online não têm
 | `watermark_from` / `watermark_to` | TIMESTAMP | Watermark antes/depois |
 | `logged_at` | TIMESTAMP | Momento do registro |
 
+### `staging.dq_check_results` (verificações de qualidade)
+
+| Coluna | Tipo | Descrição |
+|---|---|---|
+| `check_id` | BIGSERIAL | PK |
+| `dag_run_id` | VARCHAR(250) | Execução da DAG |
+| `check_name` | VARCHAR(100) | Nome curto da verificação |
+| `description` | VARCHAR(300) | O que a verificação procura |
+| `found_value` | NUMERIC | Valor encontrado (0 = nenhum problema) |
+| `passed` | BOOLEAN | `TRUE` se passou |
+| `checked_at` | TIMESTAMP | Momento da verificação |
+
+A task `data_quality_checks` roda 12 verificações a cada execução, grava todas aqui e só depois falha a DAG se alguma não passou:
+
+| Grupo | Verificação (`check_name`) | O que confere |
+|---|---|---|
+| Completude | `completude_itens` | Todo item de pedido do staging chegou à fato |
+| Completude | `completude_pedidos` | Mesmo número de pedidos no staging e na fato |
+| Reconciliação | `reconciliacao_receita` | Soma de `line_total` igual no staging e na fato |
+| Reconciliação | `reconciliacao_quantidade` | Soma de `order_qty` igual no staging e na fato |
+| Unicidade | `unicidade_fato` | Nenhum item duplicado pela chave natural |
+| Validade | `validade_metricas` | Sem quantidade ≤ 0, valores negativos ou desconto fora de 0–100% |
+| Consistência | `consistencia_line_total` | `line_total` = quantidade × preço × (1 − desconto) |
+| Regra de negócio | `regra_canal_vendedor` | Venda online sempre ligada ao membro desconhecido `-1` |
+| SCD Tipo 2 | `scd2_uma_versao_vigente` | Cada produto tem exatamente uma versão vigente |
+| SCD Tipo 2 | `scd2_vigencias_continuas` | As vigências das versões não se sobrepõem nem deixam buracos |
+| SCD Tipo 2 | `scd2_venda_na_vigencia` | Cada venda aponta para a versão vigente na data do pedido |
+| Atualidade | `watermark_atualizado` | O watermark acompanha o maior `modifieddate` já copiado |
+
 As tabelas `staging.stg_*` espelham apenas as colunas usadas do OLTP, com a mesma chave primária da origem, e recebem upsert a cada extração.
 
 ---
@@ -179,9 +221,9 @@ As tabelas `staging.stg_*` espelham apenas as colunas usadas do OLTP, com a mesm
 ## Justificativas de modelagem
 
 1. **Star Schema e não snowflake.** Produto (3 tabelas no OLTP) e cliente (7 tabelas) foram desnormalizados em uma dimensão cada. As consultas dos KPIs fazem no máximo uma junção por dimensão, e o volume das dimensões é pequeno (cerca de 500 produtos e 20 mil clientes), então a redundância não pesa.
-2. **Chaves substitutas.** Isolam o DW das chaves do OLTP e permitem o membro desconhecido `-1`. A chave natural fica em coluna única para o upsert.
+2. **Chaves substitutas.** Isolam o DW das chaves do OLTP, permitem o membro desconhecido `-1` e são o que torna o SCD Tipo 2 possível (o mesmo produto tem uma chave por versão). Nas dimensões Tipo 1 a chave natural fica em coluna única para o upsert.
 3. **`date_key` inteligente (`YYYYMMDD`).** É legível, ordena corretamente e pode ser calculada direto da data do pedido, sem consultar a dimensão.
-4. **SCD Tipo 1.** Os KPIs olham o estado atual de produto, cliente e vendedor. Manter histórico (Tipo 2) aumentaria a complexidade da carga incremental sem mudar os indicadores. Limitação assumida: se um produto mudar de categoria, as vendas antigas passam a aparecer na categoria nova.
+4. **SCD Tipo 2 em `dim_product`, Tipo 1 nas demais.** Preço e categoria do produto mudam com o tempo e afetam diretamente os KPIs de categoria (3 e 9) e de produtos (4). Com Tipo 1, uma troca de categoria moveria as vendas antigas para a categoria nova e reescreveria o passado; com Tipo 2, cada venda fica com a categoria e o preço que valiam no dia do pedido. Nome, código, cor e tamanho são tratados como Tipo 1 porque mudanças nesses campos costumam ser correções de cadastro. Nas outras dimensões o Tipo 1 foi mantido: os KPIs olham o estado atual de cliente, território, vendedor e promoção, e o histórico ali aumentaria a complexidade sem mudar os indicadores (limitação: se um cliente mudar de cidade, as vendas antigas passam a aparecer na cidade nova).
 5. **`standard_cost` na fato.** É copiado no momento da carga para permitir a margem bruta sem depender de `dim_product`. Limitação: o AdventureWorks guarda o histórico de custo em `productcosthistory`, que não foi usado.
 6. **Dimensões degeneradas.** O número do pedido não tem atributos próprios além dos que já estão nas dimensões, então fica na fato e serve para contar pedidos e calcular o ticket médio.
 7. **Carga incremental.** Cada tabela de origem tem um watermark por `modifieddate`. A fato usa o maior `modifieddate` entre cabeçalho e item, para captar alterações feitas só no cabeçalho do pedido.

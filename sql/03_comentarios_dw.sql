@@ -10,7 +10,7 @@ COMMENT ON TABLE dw.fact_sales IS
   'Fato de vendas. Grão: uma linha de item de pedido (Sales.SalesOrderDetail). Carga incremental por source_modified_date.';
 COMMENT ON COLUMN dw.fact_sales.sales_key             IS 'Chave substituta da fato';
 COMMENT ON COLUMN dw.fact_sales.date_key              IS 'FK dim_date: data do pedido (SalesOrderHeader.OrderDate) no formato YYYYMMDD';
-COMMENT ON COLUMN dw.fact_sales.product_key           IS 'FK dim_product: produto vendido (SalesOrderDetail.ProductID)';
+COMMENT ON COLUMN dw.fact_sales.product_key           IS 'FK dim_product: versão do produto (SalesOrderDetail.ProductID) vigente na data do pedido (SCD Tipo 2)';
 COMMENT ON COLUMN dw.fact_sales.customer_key          IS 'FK dim_customer: cliente do pedido (SalesOrderHeader.CustomerID)';
 COMMENT ON COLUMN dw.fact_sales.territory_key         IS 'FK dim_sales_territory: território do pedido (SalesOrderHeader.TerritoryID)';
 COMMENT ON COLUMN dw.fact_sales.sales_person_key      IS 'FK dim_sales_person: vendedor (SalesOrderHeader.SalesPersonID); -1 quando venda online sem vendedor';
@@ -39,16 +39,20 @@ COMMENT ON COLUMN dw.dim_date.quarter     IS 'Trimestre (1-4)';
 COMMENT ON COLUMN dw.dim_date.year        IS 'Ano';
 COMMENT ON COLUMN dw.dim_date.is_weekend  IS 'TRUE para sábado e domingo';
 
-COMMENT ON TABLE dw.dim_product IS 'Dimensão produto, com a hierarquia categoria > subcategoria desnormalizada. SCD Tipo 1.';
-COMMENT ON COLUMN dw.dim_product.product_key          IS 'Chave substituta';
-COMMENT ON COLUMN dw.dim_product.product_id           IS 'Chave natural: Production.Product.ProductID';
+COMMENT ON TABLE dw.dim_product IS 'Dimensão produto, com a hierarquia categoria > subcategoria desnormalizada. SCD Tipo 2 para preço de tabela, categoria e subcategoria (uma linha por versão); Tipo 1 para nome, código, cor e tamanho.';
+COMMENT ON COLUMN dw.dim_product.product_key          IS 'Chave substituta (uma por versão do produto)';
+COMMENT ON COLUMN dw.dim_product.product_id           IS 'Chave natural: Production.Product.ProductID (repete entre as versões)';
 COMMENT ON COLUMN dw.dim_product.product_name         IS 'Production.Product.Name';
 COMMENT ON COLUMN dw.dim_product.product_number       IS 'Production.Product.ProductNumber';
 COMMENT ON COLUMN dw.dim_product.color                IS 'Production.Product.Color (pode ser nulo)';
 COMMENT ON COLUMN dw.dim_product.size                 IS 'Production.Product.Size (pode ser nulo)';
 COMMENT ON COLUMN dw.dim_product.category_name        IS 'Production.ProductCategory.Name (nulo para produtos sem subcategoria)';
 COMMENT ON COLUMN dw.dim_product.subcategory_name     IS 'Production.ProductSubcategory.Name';
-COMMENT ON COLUMN dw.dim_product.list_price           IS 'Preço de tabela atual (Production.Product.ListPrice)';
+COMMENT ON COLUMN dw.dim_product.list_price           IS 'Preço de tabela da versão (Production.Product.ListPrice). Atributo SCD Tipo 2';
+COMMENT ON COLUMN dw.dim_product.valid_from           IS 'SCD 2: início da vigência da versão (1900-01-01 na 1ª versão; ModifiedDate da alteração nas seguintes)';
+COMMENT ON COLUMN dw.dim_product.valid_to             IS 'SCD 2: fim da vigência, exclusivo (9999-12-31 na versão vigente)';
+COMMENT ON COLUMN dw.dim_product.is_current           IS 'SCD 2: TRUE na versão vigente (no máximo uma por produto)';
+COMMENT ON COLUMN dw.dim_product.version              IS 'SCD 2: número da versão do produto (1, 2, ...)';
 COMMENT ON COLUMN dw.dim_product.source_modified_date IS 'Controle ETL: maior ModifiedDate entre produto, subcategoria e categoria';
 COMMENT ON COLUMN dw.dim_product.dw_load_date         IS 'Controle ETL: data/hora da última gravação no DW';
 
@@ -101,6 +105,14 @@ COMMENT ON COLUMN staging.etl_audit.rows_affected  IS 'Linhas inseridas/atualiza
 COMMENT ON COLUMN staging.etl_audit.watermark_from IS 'Watermark antes da extração';
 COMMENT ON COLUMN staging.etl_audit.watermark_to   IS 'Watermark depois da extração';
 COMMENT ON COLUMN staging.etl_audit.logged_at      IS 'Data/hora do registro';
+
+COMMENT ON TABLE staging.dq_check_results IS 'Resultado das verificações de qualidade (task data_quality_checks), uma linha por verificação e execução';
+COMMENT ON COLUMN staging.dq_check_results.dag_run_id  IS 'Execução da DAG (run_id do Airflow)';
+COMMENT ON COLUMN staging.dq_check_results.check_name  IS 'Nome curto da verificação';
+COMMENT ON COLUMN staging.dq_check_results.description IS 'O que a verificação procura';
+COMMENT ON COLUMN staging.dq_check_results.found_value IS 'Valor encontrado (0 = nenhum problema)';
+COMMENT ON COLUMN staging.dq_check_results.passed      IS 'TRUE se a verificação passou';
+COMMENT ON COLUMN staging.dq_check_results.checked_at  IS 'Data/hora da verificação';
 
 -- ------------- View para exibir o dicionário (ex.: no artigo) ----------
 CREATE OR REPLACE VIEW dw.vw_dicionario_dados AS

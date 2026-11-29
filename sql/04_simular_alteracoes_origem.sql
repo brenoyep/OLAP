@@ -39,7 +39,7 @@ WITH novo AS (
         territoryid, billtoaddressid, shiptoaddressid, shipmethodid,
         subtotal, taxamt, freight, modifieddate
     )
-    SELECT now()::date, now()::date + 7, 1, onlineorderflag, customerid, salespersonid,
+    SELECT now(), now()::date + 7, 1, onlineorderflag, customerid, salespersonid,
            territoryid, billtoaddressid, shiptoaddressid, shipmethodid,
            0, 0, 0, now()
     FROM sales.salesorderheader
