@@ -1,0 +1,19 @@
+# Roda os testes automáticos (tests/test_projeto.py) a cada push e pull request.
+# Não precisa de Docker nem de banco: só confere se os arquivos do projeto
+# estão coerentes entre si.
+name: testes
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Testes do projeto
+        run: python -m unittest discover -s tests -v

@@ -2,6 +2,8 @@
 
 Levantamento feito diretamente no banco `adventureworks` (serviço `aw-source`),
 antes de qualquer alteração simulada. Serve de base para a modelagem do Star Schema.
+As consultas que geram os números abaixo estão em
+[`sql/07_analise_origem.sql`](../sql/07_analise_origem.sql).
 
 ## Visão geral
 
