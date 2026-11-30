@@ -4,8 +4,9 @@ DAG 1 de 3: adventureworks_01_extracao  (OLTP -> staging)
 Fluxo:
     start
       -> ensure_dw_schema      (DDL idempotente: staging, dw, kpi)
-      -> extract.*             (15 tasks paralelas, uma por tabela de origem,
-                                incremental por watermark de ModifiedDate)
+      -> extract.*             (15 tasks, uma por tabela de origem, incremental
+                                por watermark de ModifiedDate; no máximo 4 ao
+                                mesmo tempo, pelo pool aw_source_pool)
       -> disparar_adventureworks_02_carga_dw
       -> end
 
@@ -21,8 +22,8 @@ from airflow.operators.empty import EmptyOperator
 from airflow.utils.task_group import TaskGroup
 
 from etl.common import (DAG_CARGA, DAG_EXTRACAO, DEFAULT_ARGS, DW_CONN_ID,
-                        SOURCE_CONN_ID, START_DATE, TAGS, get_conn,
-                        run_sql_file, trigger_next)
+                        SOURCE_CONN_ID, SOURCE_POOL, START_DATE, TAGS,
+                        get_conn, run_sql_file, trigger_next)
 from etl.extract import extract_table
 from etl.tables import EXTRACTIONS
 
@@ -49,7 +50,7 @@ def adventureworks_01_extracao():
         run_sql_file("01_ddl_data_warehouse.sql")
         run_sql_file("03_comentarios_dw.sql")
 
-    @task
+    @task(pool=SOURCE_POOL)
     def extract(source_table: str, **context):
         """Extração incremental de uma tabela de origem para o staging."""
         src, dw = get_conn(SOURCE_CONN_ID), get_conn(DW_CONN_ID)

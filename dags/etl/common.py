@@ -21,6 +21,12 @@ SOURCE_CONN_ID = "aw_source"
 DW_CONN_ID = "aw_dw"
 SQL_DIR = os.environ.get("DW_SQL_DIR", "/opt/airflow/sql")
 
+# Pool do Airflow que limita quantas extrações leem a origem ao mesmo tempo,
+# para não sobrecarregar o banco operacional (OLTP). É criado pelo serviço
+# airflow-init do docker-compose.yml (Admin > Pools na interface).
+SOURCE_POOL = "aw_source_pool"
+SOURCE_POOL_SLOTS = 4
+
 DAG_EXTRACAO = "adventureworks_01_extracao"
 DAG_CARGA = "adventureworks_02_carga_dw"
 DAG_QUALIDADE = "adventureworks_03_qualidade_kpis"

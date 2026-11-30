@@ -8,6 +8,12 @@ Estratégia (watermark):
      o que trata tanto linhas novas quanto modificadas;
   4. avança o watermark para o maior ModifiedDate lido, na mesma transação
      do upsert (se algo falhar, nada é gravado e o watermark não anda).
+
+Leitura consistente: a origem é lida numa transação REPEATABLE READ e
+READ ONLY. No PostgreSQL isso equivale a um snapshot: a consulta enxerga
+uma "foto" do banco tirada no início da leitura, não é afetada por gravações
+feitas durante a extração, não bloqueia quem está gravando e não consegue
+alterar nada na origem.
 """
 from datetime import datetime
 
@@ -48,6 +54,9 @@ def extract_table(src_conn, dw_conn, source_table: str, run_id: str = "manual") 
     """Extrai de forma incremental uma tabela de origem. Retorna um resumo."""
     cfg = EXTRACTIONS[source_table]
     mod_idx = cfg["columns"].index("modified_date")
+
+    # snapshot somente leitura na origem (ver docstring do módulo)
+    src_conn.set_session(isolation_level="REPEATABLE READ", readonly=True)
 
     with dw_conn:  # transação única: upsert + watermark + auditoria
         with dw_conn.cursor() as dw_cur:

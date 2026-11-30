@@ -75,6 +75,8 @@ services:
         airflow users create --role Admin \
           --username ${AIRFLOW_ADMIN_USER:-admin} --password ${AIRFLOW_ADMIN_PASSWORD:-admin} \
           --firstname Admin --lastname DW --email admin@example.com || true
+        # pool que limita a 4 as extrações simultâneas na origem (OLTP)
+        airflow pools set aw_source_pool 4 "Extracoes simultaneas na origem (OLTP)"
     restart: "no"
 
   airflow-webserver:
