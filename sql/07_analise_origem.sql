@@ -1,5 +1,5 @@
 -- =====================================================================
--- Perfil do banco de origem (OLTP AdventureWorks em PostgreSQL)
+-- Análise do banco de origem (OLTP AdventureWorks em PostgreSQL)
 -- ---------------------------------------------------------------------
 -- Consultas que reproduzem os números de docs/analise_oltp.md.
 -- Rode no banco de ORIGEM (adventureworks, porta 5433), de preferência
@@ -81,7 +81,7 @@ SELECT COUNT(*) FILTER (WHERE unitpricediscount > 0)                         AS 
        ROUND(100.0 * COUNT(*) FILTER (WHERE unitpricediscount > 0) / COUNT(*), 1) AS pct
 FROM sales.salesorderdetail;
 
--- 10) Relacionamentos (chaves estrangeiras) entre as tabelas usadas pelo DW
+-- 10) Quais tabelas apontam para quais (FKs), considerando as tabelas centrais do DW
 SELECT tc.table_schema || '.' || tc.table_name   AS tabela_filha,
        ccu.table_schema || '.' || ccu.table_name AS tabela_pai,
        tc.constraint_name                        AS chave_estrangeira

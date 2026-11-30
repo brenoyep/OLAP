@@ -165,7 +165,7 @@ sql/
   04_simular_alteracoes_origem.sql   altera a origem para demonstrar a carga incremental e o SCD 2
   05_consultas_evidencias.sql        consultas para conferir o DW e tirar prints
   06_analises_olap.sql               operações OLAP: roll-up, drill-down, slice, dice, pivot, cube, ranking
-  07_perfil_origem.sql               consultas de perfil do OLTP (números de docs/analise_oltp.md)
+  07_analise_origem.sql               consultas de análise do OLTP (números de docs/analise_oltp.md)
 tests/test_projeto.py                testes automáticos (sem Docker nem banco)
 .github/workflows/testes.yml         roda os testes no GitHub a cada push
 diagrama/                            diagrama do Star Schema (PNG/SVG, PlantUML e draw.io)
