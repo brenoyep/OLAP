@@ -325,8 +325,10 @@ do arquivo 05. Se preferir, cole só ela num script do DW e rode com Ctrl + Ente
 ```sql
 SELECT dag_run_id,
        MIN(logged_at)::timestamp(0) AS inicio,
-       SUM(rows_affected) FILTER (WHERE step = 'extract') AS linhas_extraidas,
-       SUM(rows_affected) FILTER (WHERE object_name = 'dw.fact_sales') AS linhas_fato
+       SUM(rows_affected) FILTER (WHERE step = 'extract')
+           AS linhas_extraidas,
+       SUM(rows_affected) FILTER (WHERE object_name = 'dw.fact_sales')
+           AS linhas_fato
 FROM staging.etl_audit
 GROUP BY dag_run_id
 ORDER BY inicio;
