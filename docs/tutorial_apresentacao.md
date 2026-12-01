@@ -89,6 +89,19 @@ cd C:\Users\breno\OneDrive\Documentos\OLAP-v2
 Para conferir que está na pasta certa, rode `ls`: devem aparecer
 `docker-compose.yml`, `dags`, `sql`, `README.md` etc.
 
+> **Se você baixou o projeto como ZIP do GitHub** (em vez de usar o `git`):
+> ao extrair, o Windows costuma criar uma pasta dentro da outra, por exemplo
+> `OLAP-main\OLAP-main`. Os comandos `docker compose` só funcionam na pasta
+> **de dentro**, a que tem o `docker-compose.yml`. Entre nela antes de continuar:
+>
+> ```powershell
+> cd OLAP-main\OLAP-main
+> ls      # tem que aparecer docker-compose.yml
+> ```
+>
+> Se o `ls` não mostrar o `docker-compose.yml`, você ainda está na pasta errada.
+> Nesse caso o passo 3 (`git pull`) não se aplica: baixe o ZIP novo se o código mudou.
+
 ## Passo 3. Baixar a versão mais recente do código
 
 ```powershell
@@ -199,7 +212,17 @@ ainda está em 1900-01-01, então todas as linhas são copiadas
 O que falar: "como a origem não mudou, todas as extrações processaram
 **0 linhas**. Isso mostra que a carga é **incremental**."
 
-(Você mostra os números no DBeaver no passo 12, consulta 1b.)
+**Onde ver os 0 linhas (dois jeitos):**
+
+* **No Airflow:** clique no nome da DAG 01 → aba **Grid** → na coluna da
+  execução mais recente, clique no quadradinho verde de uma tarefa de extração
+  (por exemplo `extract.sales_salesorderdetail`) → aba **Logs**. Perto do fim
+  aparece uma linha como
+  `{'source_table': 'sales.salesorderdetail', 'rows': 0, ...}`.
+  O `'rows': 0` é a prova. Na carga inicial (ciclo 1), a mesma tarefa mostra
+  `'rows': 121317`.
+* **No DBeaver (mais completo):** a consulta do passo 12.1, *Ciclo a ciclo*,
+  mostra os 3 ciclos lado a lado.
 
 ## Passo 10. Ciclo 3: simular alterações na origem e rodar de novo
 
@@ -226,10 +249,10 @@ INSERT 0 1
 COMMIT
 ```
 
-> **Plano B (pelo DBeaver):** conecte no banco de **origem** (porta `5433`,
-> banco `adventureworks`, veja o passo 11), abra o arquivo
-> `sql/04_simular_alteracoes_origem.sql` e execute o script inteiro com
-> **Alt + X**.
+> **Plano B (pelo DBeaver):** crie uma conexão com o banco de **origem**
+> (porta `5433`, banco `adventureworks`, veja o passo 11), abra um *Novo script*
+> nela, cole o conteúdo de `sql/04_simular_alteracoes_origem.sql` (como no
+> passo 11, "Como rodar um arquivo .sql") e execute com **Alt + X**.
 >
 > Rode o script **uma vez só** por demonstração. Se rodar de novo, o produto
 > 776 sobe de preço outra vez e ganha uma versão 3 (não é erro, só fica
@@ -271,13 +294,24 @@ as vendas antigas continuam com o preço antigo."
 > Se você já tinha essa conexão criada antes de um `down -v`, ela continua
 > funcionando: só os dados foram recriados.
 
-**Como abrir e rodar um arquivo .sql no DBeaver:**
+**Como rodar um arquivo .sql no DBeaver** (o jeito que funciona no DBeaver
+em português, versão 26):
 
-1. Menu *File > Open File…* e escolha o arquivo na pasta `OLAP-v2\sql`.
-2. No topo do editor, confira que a conexão ativa é a do **DW** (porta 5439).
-   Se não for, clique no nome da conexão no topo e troque.
-3. Para rodar **uma consulta**: clique dentro dela e aperte **Ctrl + Enter**.
-4. Para rodar **o arquivo inteiro**: **Alt + X** (cada resultado abre numa aba).
+1. No painel da esquerda, **clique uma vez na conexão do DW** (porta 5439)
+   para selecioná-la.
+2. Menu **Editor SQL > Novo script** (ou **Ctrl + ]**). Abre uma aba em branco
+   já ligada a essa conexão (o nome dela aparece no topo do editor).
+3. No **VS Code**, abra o arquivo: **Ctrl + P**, digite o nome (por exemplo
+   `05_consultas`) e aperte Enter.
+4. No VS Code: **Ctrl + A** (seleciona tudo) e **Ctrl + C** (copia).
+5. Volte ao DBeaver, clique dentro do script em branco e **Ctrl + V** (cola).
+6. Para rodar **uma consulta**: clique dentro dela e aperte **Ctrl + Enter**.
+   O resultado aparece embaixo.
+7. Para rodar **o script inteiro**: **Alt + X** (cada resultado abre numa aba).
+
+> Dica: deixe um script aberto para cada arquivo (05, 06 e os KPIs) antes da
+> apresentação. Se o topo do editor mostrar outra conexão, clique no nome dela
+> e troque para a do DW.
 
 ## Passo 12. Mostrar os resultados
 
@@ -285,10 +319,30 @@ as vendas antigas continuam com o preço antigo."
 
 Arquivo **`sql/05_consultas_evidencias.sql`**, uma consulta de cada vez (Ctrl + Enter):
 
+**Ciclo a ciclo (a melhor prova da carga incremental).** É a consulta **1b**
+do arquivo 05. Se preferir, cole só ela num script do DW e rode com Ctrl + Enter:
+
+```sql
+SELECT dag_run_id,
+       MIN(logged_at)::timestamp(0) AS inicio,
+       SUM(rows_affected) FILTER (WHERE step = 'extract') AS linhas_extraidas,
+       SUM(rows_affected) FILTER (WHERE object_name = 'dw.fact_sales') AS linhas_fato
+FROM staging.etl_audit
+GROUP BY dag_run_id
+ORDER BY inicio;
+```
+
+Aparece **uma linha por ciclo**, em ordem: 1ª linha ≈ 233 mil extraídas e
+121.317 na fato; **2ª linha = 0 e 0** (o ciclo sem alterações); 3ª linha = 5 e 13.
+
+> A consulta **1** do arquivo 05 mostra só tarefas com linhas
+> (`rows_affected > 0`), por isso o ciclo 2 **não aparece nela**. Isso é
+> esperado: para ver os zeros, use a consulta acima (ou a 1b).
+
 | Consulta | O que mostra |
 |---|---|
 | **1b** Resumo por ciclo | Ciclo 1: ~233 mil linhas extraídas e 121.317 na fato. Ciclo 2: **0**. Ciclo 3: **5** extraídas, **13** na fato (1 nova + 12 atualizadas). |
-| **1** Linhas por tarefa | Quais tabelas tiveram linhas em cada ciclo. |
+| **1** Linhas por tarefa | Quais tabelas tiveram linhas em cada ciclo (o ciclo 2 não aparece, porque teve 0). |
 | **2** Watermark | A "marca d'água" de cada tabela (até onde já foi copiado). |
 | **3** Produto 776 | Versão 1 (preço 3374,99, `is_current = false`) e versão 2 (3712,49, `is_current = true`). |
 | **3b** Vendas do 776 | Vendas antigas ligadas à versão 1; o pedido novo ligado à versão 2. |
@@ -312,8 +366,11 @@ SELECT * FROM kpi.vw_kpi09_margem_categoria;
 SELECT * FROM kpi.vw_kpi10_novos_clientes;
 ```
 
-(O código de cada KPI está em `sql/02_kpis.sql`; dá para abrir esse arquivo e
-mostrar o SQL. **Não precisa rodá-lo**: a DAG 03 já criou as views.)
+O arquivo `sql/02_kpis.sql` **só cria as views** (`CREATE OR REPLACE VIEW`),
+não mostra resultados. A DAG 03 já o executa sozinha. Se quiser mostrar o código
+e rodá-lo mesmo assim: cole num script do DW, rode com **Alt + X** (aparece
+algo como "CREATE VIEW", sem tabela de resultado) e **depois** rode os
+`SELECT * FROM kpi.vw_...` acima para ver os números.
 
 ### 12.3 Análises OLAP
 
@@ -351,6 +408,9 @@ Arquivo **`sql/06_analises_olap.sql`**, uma consulta de cada vez:
 | A DAG 03 falhou em `data_quality_checks` | Alguma verificação de qualidade não passou | Rode a consulta 4 do `05_consultas_evidencias.sql` para ver qual. Recomeçar do zero resolve. |
 | Aparece uma DAG antiga `adventureworks_dw_incremental` | Histórico antigo do Airflow | `docker compose down -v` e `docker compose up -d`. |
 | DBeaver: `Connection refused` | Containers desligados ou porta errada | Confira `docker compose ps`. DW = porta **5439**; origem = **5433**. |
+| DBeaver: no menu Arquivo não existe "Abrir arquivo" | Versão do DBeaver em português | Use *Editor SQL > Novo script* (Ctrl + ]) e cole o conteúdo do arquivo copiado do VS Code (passo 11). |
+| `no configuration file provided` mesmo estando na pasta que baixou | Projeto baixado como ZIP criou `OLAP-main\OLAP-main` | Entre na pasta de dentro: `cd OLAP-main\OLAP-main` (passo 2). |
+| A consulta 1 do arquivo 05 não mostra o ciclo 2 | Ela filtra só linhas > 0 | Normal. Use a consulta *Ciclo a ciclo* do passo 12.1. |
 | DBeaver: `relation "kpi.vw_kpi01..." does not exist` | Pipeline ainda não completou o ciclo 1, ou conectado no banco errado | Espere as 3 DAGs ficarem verdes. Confira se o banco é `adworks_dw` (porta 5439). |
 | O script 04 dá erro no PowerShell | Comando digitado errado ou fora da pasta | Use o **Plano B** do passo 10 (rodar pelo DBeaver na origem, porta 5433). |
 | Docker Desktop muito lento ou travado | Pouca memória | Feche programas pesados. Em último caso: botão direito no ícone da baleia → *Restart*. |
