@@ -61,6 +61,9 @@ Tudo roda no seu computador com Docker, com um único comando.
 
 ## Passo a passo para rodar
 
+> Versão bem detalhada, para Windows, com o roteiro da apresentação e a solução
+> de problemas comuns: [docs/tutorial_apresentacao.md](docs/tutorial_apresentacao.md).
+
 **Pré-requisito:** [Docker Desktop](https://www.docker.com/products/docker-desktop/)
 instalado e aberto (Windows ou Mac). No Linux, Docker Engine + Compose.
 
@@ -172,6 +175,7 @@ diagrama/                            diagrama do Star Schema (PNG/SVG, PlantUML 
 docs/analise_oltp.md                 análise do banco de origem (OLTP)
 docs/dicionario_dados_dw.md          dicionário de dados completo e justificativas do modelo
 docs/indicadores.md                  definição dos 10 KPIs, resultados e padrões observados
+docs/tutorial_apresentacao.md        tutorial passo a passo para subir e demonstrar o projeto (Windows)
 docs/prints/                         prints do Airflow
 docs/resultados/                     resultados dos KPIs e evidências (carga incremental, qualidade, SCD 2)
 source_db/                           imagem do banco de origem (AdventureWorks para PostgreSQL)
